@@ -268,7 +268,9 @@ class GeminiModelTests(SimpleTestCase):
         self.assertEqual(sent[0].parts[0].text, "[Asked on: Annex · 2016 Census]\nAnnex rent in 2016?")
         self.assertEqual(sent[1].parts[0].text, "$1,500 in 2016.")
         # The new question is marked with the page open now.
-        self.assertEqual(sent[2].parts[0].text, "[Asked on: Annex]\nWhat about 2021?")
+        self.assertEqual(sent[2].parts[0].text, '[Asked on: Annex]\n[Follow-up to the previous question: '
+                         '"Annex rent in 2016?". Keep its neighbourhood and measures unless this question '
+                         'names new ones.]\nWhat about 2021?')
 
     def test_no_history_sends_only_the_question(self):
         client = FakeGemini(reply(text("Hi")))
@@ -298,7 +300,9 @@ class AskTeacherTests(SimpleTestCase):
         client = FakeGemini(reply(text("Hi")))
         ask_teacher("And 2021?", None, history=[{"question": " Q ", "answer": " A ", "page": ""}, "junk"],
                     model=GeminiModel(model="m1", client=client), mcp_client=FakeMCPClient(), fetch=fake_fetch())
-        self.assertEqual([c.parts[0].text for c in client.requests[0][1]], ["Q", "A", "And 2021?"])
+        texts = [c.parts[0].text for c in client.requests[0][1]]
+        self.assertEqual(texts[:2], ["Q", "A"])
+        self.assertTrue(texts[2].endswith('"Q". Keep its neighbourhood and measures unless this question names new ones.]\nAnd 2021?'))
 
     def test_empty_question_is_rejected(self):
         with self.assertRaises(ValueError):

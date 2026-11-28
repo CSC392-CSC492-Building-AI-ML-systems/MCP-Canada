@@ -94,6 +94,12 @@ Earlier questions in this chat:
 - Earlier questions and your answers may come before the new question. Each one is marked
   with the page it was asked on. Use them only to understand what a follow-up means (for
   example "what about 2021?" or "and Leaside?").
+- A follow-up keeps everything from the most recent earlier question that it doesn't change:
+  the same neighbourhood and the same measures. "What about 2016?" after a question about
+  Mount Pleasant East's rent means Mount Pleasant East's rent in 2016. Only switch
+  neighbourhood or measure when the student names a new one.
+- If the screen shows several neighbourhoods, never pick one by yourself. Use the one from
+  the most recent earlier question, or ask which one they mean.
 - The student may have moved to another page since then. get_screen_values always returns
   the page open now, not the page of an earlier question.
 - Never reuse a number from an earlier answer. Look it up again with the tools, so every
@@ -387,8 +393,11 @@ class GeminiModel:
             contents.append(types.Content(role="user", parts=[types.Part.from_text(text=asked_on + turn["question"])]))
             contents.append(types.Content(role="model", parts=[types.Part.from_text(text=turn["answer"])]))
         page = tools.screen.get("title") if isinstance(tools.screen, dict) else None
-        if history and page:
-            question = f"[Asked on: {page}]\n{question}"
+        if history:
+            # Small models follow the turn in front of them best, so restate the last question here.
+            question = (f"[Asked on: {page}]\n" if page else "") + (
+                f'[Follow-up to the previous question: "{history[-1]["question"]}". Keep its neighbourhood '
+                f"and measures unless this question names new ones.]\n{question}")
         contents.append(types.Content(role="user", parts=[types.Part.from_text(text=question)]))
         usage = {"input_tokens": 0, "output_tokens": 0, "requests": 0}
 

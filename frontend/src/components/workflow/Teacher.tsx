@@ -1,22 +1,19 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import type { NeighbourhoodProfile } from "../explorer/types";
 import { measuredNumber, money } from "../explorer/NeighbourhoodDetailsPanel";
 import type { ScreenScore } from "./scoring";
-import { readSession, subscribeSession, writeSession } from "./state";
 import styles from "./workflow.module.css";
 /** What is on screen. `match_scores` is sent to the teacher as shown, so it quotes rather than recomputes. */
 export type TeachingContext = { title: string; match_scores?: ScreenScore[]; profiles: NeighbourhoodProfile[] } | null;
 type TeacherSource = { title: string; url: string };
-/** One question and its answer. Only the page title and its source links are kept, not the whole
- * screen, so the chat stays small enough to save for the tab. */
+/** One question and its answer. Only the page title and its source links are kept, not the whole screen. */
 type TeacherMessage = { id: number; question: string; answer: string; page: string | null; screenSources: TeacherSource[]; sources: TeacherSource[]; usedScreen?: boolean; status: "pending" | "agent" | "fallback" };
 /** An earlier question and answer, sent with a new question so the teacher can follow up ("what about 2021?"). */
 export type TeacherTurn = { question: string; answer: string; page: string | null };
 type TeacherState = { context: TeachingContext; setContext: (value: TeachingContext) => void; openTeacher: () => void; scores: string | null; setScores: (value: string | null) => void; messages: TeacherMessage[]; busy: boolean; ask: (question: string) => void; clearChat: () => void };
 const TeacherContext = createContext<TeacherState>({ context: null, setContext: () => {}, openTeacher: () => {}, scores: null, setScores: () => {}, messages: [], busy: false, ask: () => {}, clearChat: () => {} });
-const CHAT_KEY = "neighbourhood-explorer-teacher-chat";
 const HISTORY_TURNS = 6;
 /** The source links for the values on screen, one per source. */
 export function screenSources(context: TeachingContext): TeacherSource[] {
@@ -25,19 +22,6 @@ export function screenSources(context: TeachingContext): TeacherSource[] {
 /** The last few answers the AI model gave, oldest first. Prepared explanations are left out: the model did not write them. */
 export function chatHistory(messages: TeacherMessage[]): TeacherTurn[] {
   return messages.filter(m => m.status === "agent").slice(-HISTORY_TURNS).map(m => ({ question: m.question, answer: m.answer, page: m.page }));
-}
-/** Questions sent from this page load. A question still "pending" in the saved chat but not in here
- * was cut off by a reload, so it will never get an answer and is dropped. */
-const asking = new Set<number>();
-/** The chat saved for this tab (kept in sessionStorage, so a refresh keeps it and closing the tab clears it). */
-function parseChat(raw: string | null): TeacherMessage[] {
-  try {
-    const saved: unknown = JSON.parse(raw ?? "[]");
-    return Array.isArray(saved) ? saved.filter((m): m is TeacherMessage => !!m && typeof m === "object" && typeof m.id === "number" && typeof m.question === "string" && typeof m.answer === "string" && (m.status !== "pending" || asking.has(m.id))) : [];
-  } catch { return []; }
-}
-function updateChat(change: (messages: TeacherMessage[]) => TeacherMessage[]) {
-  writeSession(CHAT_KEY, JSON.stringify(change(parseChat(readSession(CHAT_KEY)))));
 }
 export const useTeacher = () => useContext(TeacherContext);
 /** Shares the match scores a page shows with the AI teacher, and clears them when the page goes away.
@@ -56,8 +40,8 @@ export function TeacherProvider({ children }: { children: ReactNode }) {
   const [scores, setScores] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   // One chat for the whole app. It is kept above every page, so changing pages keeps it.
-  const raw = useSyncExternalStore(subscribeSession, () => readSession(CHAT_KEY), () => null);
-  const messages = useMemo(() => parseChat(raw), [raw]);
+  // It is not saved in the browser: a refresh or a new launch starts an empty chat.
+  const [messages, setMessages] = useState<TeacherMessage[]>([]);
   const busy = messages.some(m => m.status === "pending");
   /** Asks about the page open right now. The answer stays with its question even if the student moves to another page while it loads. */
   async function ask(value: string) {
@@ -66,15 +50,13 @@ export function TeacherProvider({ children }: { children: ReactNode }) {
     const sent = withScores(context, scores);
     const history = chatHistory(messages);
     const id = Date.now();
-    asking.add(id);
-    updateChat(previous => [...previous, { id, question: asked, answer: "Looking up the published data…", page: sent?.title ?? null, screenSources: screenSources(sent), sources: [], status: "pending" as const }].slice(-20));
+    setMessages(previous => [...previous, { id, question: asked, answer: "Looking up the published data…", page: sent?.title ?? null, screenSources: screenSources(sent), sources: [], status: "pending" as const }].slice(-20));
     let update: Partial<TeacherMessage>;
     try { update = { ...await askAgent(asked, sent, history), status: "agent" }; }
     catch { update = { answer: explainEvidence(asked, sent), status: "fallback" }; }
-    updateChat(previous => previous.map(m => m.id === id ? { ...m, ...update } : m));
-    asking.delete(id);
+    setMessages(previous => previous.map(m => m.id === id ? { ...m, ...update } : m));
   }
-  const clearChat = useCallback(() => writeSession(CHAT_KEY, "[]"), []);
+  const clearChat = useCallback(() => setMessages([]), []);
   const pathname = usePathname();
   const openTeacher = useCallback(() => setOpen(true), []);
   const isMap = ["/housing", "/housing/saved", "/housing/recommended", "/housing/across-time"].includes(pathname?.replace(/\/$/, "") ?? "");
@@ -113,7 +95,8 @@ export async function askAgent(question: string, context: TeachingContext, histo
     if (!response.ok) throw new Error(`AI teacher returned ${response.status}`);
     const data = await response.json() as { answer?: string; sources?: { tool?: string; api?: string; url?: string }[]; tool_calls?: { tool?: string }[] };
     if (!data.answer) throw new Error("AI teacher returned no answer");
-    const sources = (data.sources ?? []).filter(s => s.url).map(s => ({ title: s.api || s.tool || "Source", url: s.url as string }));
+    // One link per URL: several MCP-Canada tools can share a source page (e.g. open.toronto.ca).
+    const sources = [...new Map((data.sources ?? []).filter(s => s.url).map(s => [s.url as string, { title: s.api || s.tool || "Source", url: s.url as string }])).values()];
     // The on-screen sources are listed only when the teacher actually read the screen values.
     const usedScreen = (data.tool_calls ?? []).some(c => c.tool === "get_screen_values");
     return { answer: data.answer.replace(/\*\*(.+?)\*\*/g, "$1"), sources, usedScreen };
