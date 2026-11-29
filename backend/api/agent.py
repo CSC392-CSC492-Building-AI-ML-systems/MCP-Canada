@@ -10,17 +10,20 @@ app's own database for what MCP-Canada doesn't have (CMHC zone rents, OSM places
   * app database  find_app_data          search our sources, indicators, geographies
                   get_app_observations   stored values for one geography+indicator+source
 
-Provider: Google Gemini (free tier) through the google-genai SDK. Only
-GeminiModel below knows about Gemini, so switching to another provider later
-means replacing that one class. Configure with environment variables:
+Providers: Anthropic Claude (paid, through the anthropic SDK) and Google Gemini
+(free tier, through the google-genai SDK). Only ClaudeModel and GeminiModel below
+know about a provider; make_model() picks them from TEACHER_MODEL, and when one
+provider is busy or down the next one in the list answers instead. Configure with
+environment variables:
 
-    GEMINI_API_KEY      key from Google AI Studio (required)
-    TEACHER_MODEL       model ids to try in order, comma-separated: the next one is
-                        used when one is overloaded or rate-limited
-                        (default gemini-3.5-flash-lite,gemini-3.1-flash-lite,
-                        gemini-3.5-flash; the Lite models answered in under 1s on
-                        the free tier while 3.5/3.8 Flash took 50s to 5 min)
-    TEACHER_TIMEOUT     seconds to wait for one Gemini request (default 30)
+    ANTHROPIC_API_KEY   key from console.anthropic.com (Claude models are skipped without it)
+    GEMINI_API_KEY      key from Google AI Studio (Gemini models are skipped without it)
+    TEACHER_MODEL       model ids to try in order, comma-separated; claude-* ids go to
+                        Claude, the rest to Gemini. The next one is used when one is
+                        overloaded, rate-limited or not configured
+                        (default claude-haiku-5-5,gemini-3.5-flash-lite,gemini-3.1-flash-lite)
+    TEACHER_TIMEOUT     seconds to wait for one model request (default 30)
+    TEACHER_EFFORT      how hard Claude thinks: low, medium or high (default low, the fastest)
     TEACHER_MAX_STEPS   most tool rounds per question (default 6)
 """
 import json
@@ -33,8 +36,10 @@ from decimal import Decimal
 from .mcp_canada import MCPCanadaError, get_client
 from .mcp_canada_cache import fetch_from_mcp_canada
 
-DEFAULT_MODEL = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash"
-RETRY_ON = {404, 429, 500, 503, 504}  # retired, busy or rate-limited: try the next model
+DEFAULT_MODEL = "claude-haiku-5-5,gemini-3.5-flash-lite,gemini-3.1-flash-lite"
+GEMINI_MODELS = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash"
+CLAUDE_MODELS = "claude-haiku-5-5"
+RETRY_ON = {404, 429, 500, 502, 503, 504, 529}  # retired, busy or rate-limited: try the next model
 
 
 def log(message):
@@ -331,12 +336,28 @@ class TeacherTools:
         return _clip({"source": source, "observations": rows})
 
 
-# ---------------------------------------------------------------- Gemini (the only provider-specific part)
+def chat_turns(question: str, tools: TeacherTools, history: list[dict] = ()) -> list[tuple[str, str]]:
+    """(role, text) pairs for any model: earlier turns as plain text, then the new question."""
+    turns = []
+    for turn in history:
+        asked_on = f"[Asked on: {turn['page']}]\n" if turn.get("page") else ""
+        turns.append(("user", asked_on + turn["question"]))
+        turns.append(("assistant", turn["answer"]))
+    page = tools.screen.get("title") if isinstance(tools.screen, dict) else None
+    if history:
+        # Small models follow the turn in front of them best, so restate the last question here.
+        question = (f"[Asked on: {page}]\n" if page else "") + (
+            f'[Follow-up to the previous question: "{history[-1]["question"]}". Keep its neighbourhood '
+            f"and measures unless this question names new ones.]\n{question}")
+    turns.append(("user", question))
+    return turns
+
+
+# ---------------------------------------------------------------- Gemini (free tier)
 
 class GeminiModel:
     def __init__(self, model=None, api_key=None, client=None):
-        names = model or os.environ.get("TEACHER_MODEL") or DEFAULT_MODEL
-        self.models = [m.strip() for m in names.split(",") if m.strip()]
+        self.models = [m.strip() for m in (model or GEMINI_MODELS).split(",") if m.strip()]
         self.model = self.models[0]  # the model currently in use
         if client is None:
             api_key = api_key or os.environ.get("GEMINI_API_KEY")
@@ -387,18 +408,9 @@ class GeminiModel:
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         )
         # Earlier turns first, as plain text (their tool calls are not replayed), then the new question.
-        contents = []
-        for turn in history:
-            asked_on = f"[Asked on: {turn['page']}]\n" if turn.get("page") else ""
-            contents.append(types.Content(role="user", parts=[types.Part.from_text(text=asked_on + turn["question"])]))
-            contents.append(types.Content(role="model", parts=[types.Part.from_text(text=turn["answer"])]))
-        page = tools.screen.get("title") if isinstance(tools.screen, dict) else None
-        if history:
-            # Small models follow the turn in front of them best, so restate the last question here.
-            question = (f"[Asked on: {page}]\n" if page else "") + (
-                f'[Follow-up to the previous question: "{history[-1]["question"]}". Keep its neighbourhood '
-                f"and measures unless this question names new ones.]\n{question}")
-        contents.append(types.Content(role="user", parts=[types.Part.from_text(text=question)]))
+        contents = [types.Content(role="model" if role == "assistant" else "user",
+                                  parts=[types.Part.from_text(text=words)])
+                    for role, words in chat_turns(question, tools, history)]
         usage = {"input_tokens": 0, "output_tokens": 0, "requests": 0}
 
         for _ in range(max_steps + 1):
@@ -422,6 +434,131 @@ class GeminiModel:
         return "I could not finish looking that up. Try a narrower question.", usage
 
 
+# ---------------------------------------------------------------- Claude (paid)
+
+class ClaudeModel:
+    def __init__(self, model=None, api_key=None, client=None):
+        self.models = [m.strip() for m in (model or CLAUDE_MODELS).split(",") if m.strip()]
+        self.model = self.models[0]  # the model currently in use
+        self.effort = os.environ.get("TEACHER_EFFORT", "low")
+        if client is None:
+            api_key = api_key or os.environ.get("ANTHROPIC_API_KEY")
+            if not api_key:
+                raise TeacherUnavailable("ANTHROPIC_API_KEY is not set")
+            import anthropic
+            # One quick retry at most: when Claude is busy we move on instead of waiting.
+            client = anthropic.Anthropic(api_key=api_key, max_retries=1,
+                                         timeout=float(os.environ.get("TEACHER_TIMEOUT", "30")))
+        self.client = client
+
+    def _generate(self, **request):
+        """One request, moving down the model list while models are busy."""
+        import anthropic
+
+        while True:
+            started = time.perf_counter()
+            try:
+                response = self.client.messages.create(model=self.model, **request)
+                if response.stop_reason != "refusal":
+                    log(f"{self.model} answered in {time.perf_counter() - started:.1f}s")
+                    return response
+                problem, retry = "Claude declined to answer", True
+            except anthropic.APIStatusError as exc:  # 429 rate limit, 529 overloaded, 5xx...
+                problem, retry = f"Claude error {exc.status_code}: {exc.message}", exc.status_code in RETRY_ON
+            except anthropic.APIConnectionError as exc:  # timeouts and network errors
+                problem, retry = f"Claude request failed: {type(exc).__name__}: {exc}", True
+            log(f"{self.model} failed after {time.perf_counter() - started:.1f}s: {problem}")
+            later = self.models[self.models.index(self.model) + 1:]
+            if not retry or not later:
+                raise TeacherUnavailable(problem)
+            self.model = later[0]
+            log(f"trying {self.model} instead")
+
+    def answer(self, question: str, tools: TeacherTools, max_steps: int,
+               history: list[dict] = ()) -> tuple[str, dict]:
+        request = dict(
+            max_tokens=4096,
+            system=SYSTEM_PROMPT,
+            tools=[{"name": d["name"], "description": d["description"], "input_schema": d["parameters"]}
+                   for d in tools.declarations],
+            output_config={"effort": self.effort},
+            # Caches the prompt so far, so each tool round re-reads it at a tenth of the price.
+            cache_control={"type": "ephemeral"},
+        )
+        messages = [{"role": role, "content": words} for role, words in chat_turns(question, tools, history)]
+        usage = {"input_tokens": 0, "output_tokens": 0, "requests": 0}
+
+        for _ in range(max_steps + 1):
+            response = self._generate(messages=messages, **request)
+            usage["requests"] += 1
+            meta = response.usage
+            usage["input_tokens"] += (meta.input_tokens + (meta.cache_read_input_tokens or 0)
+                                      + (meta.cache_creation_input_tokens or 0))
+            usage["output_tokens"] += meta.output_tokens
+
+            calls = [block for block in response.content if block.type == "tool_use"]
+            if not calls:
+                return "".join(b.text for b in response.content if b.type == "text").strip(), usage
+            # Send the model's turn back unchanged (it may hold thinking blocks), then every result at once.
+            messages.append({"role": "assistant", "content": response.content})
+            messages.append({"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": call.id, "content": tools.run(call.name, dict(call.input or {}))}
+                for call in calls
+            ]})
+        return "I could not finish looking that up. Try a narrower question.", usage
+
+
+# ---------------------------------------------------------------- picking and falling back between providers
+
+class FallbackModel:
+    """Tries each provider in turn: when one is unavailable, the next answers the question from the start."""
+
+    def __init__(self, providers):
+        self.providers = providers
+        self.current = providers[0]
+
+    @property
+    def model(self):
+        return self.current.model
+
+    def answer(self, question, tools, max_steps, history=()):
+        for provider in self.providers:
+            self.current = provider
+            calls, sources = len(tools.calls), len(tools.sources)
+            try:
+                return provider.answer(question, tools, max_steps, history)
+            except TeacherUnavailable as exc:
+                if provider is self.providers[-1]:
+                    raise
+                # Forget the failed attempt's lookups so they aren't listed twice.
+                del tools.calls[calls:], tools.sources[sources:]
+                log(f"{provider.model} unavailable ({exc}); trying the next provider")
+
+
+def make_model(names=None):
+    """The teacher's model from TEACHER_MODEL: one provider, or several that fall back in order."""
+    names = names or os.environ.get("TEACHER_MODEL") or DEFAULT_MODEL
+    groups = []  # consecutive ids of one provider share one client: [(class, [ids])]
+    for name in (n.strip() for n in names.split(",")):
+        if not name:
+            continue
+        kind = ClaudeModel if name.startswith("claude") else GeminiModel
+        if groups and groups[-1][0] is kind:
+            groups[-1][1].append(name)
+        else:
+            groups.append((kind, [name]))
+    providers, problems = [], []
+    for kind, ids in groups:
+        try:
+            providers.append(kind(model=",".join(ids)))
+        except TeacherUnavailable as exc:  # no key for this provider: skip it
+            problems.append(str(exc))
+            log(f"skipping {', '.join(ids)}: {exc}")
+    if not providers:
+        raise TeacherUnavailable("; ".join(problems) or "TEACHER_MODEL lists no models")
+    return providers[0] if len(providers) == 1 else FallbackModel(providers)
+
+
 # ---------------------------------------------------------------- entry point for the view
 
 def ask_teacher(question: str, screen: dict | None, *, history=None, model=None, mcp_client=None,
@@ -432,7 +569,7 @@ def ask_teacher(question: str, screen: dict | None, *, history=None, model=None,
         raise ValueError("question is empty")
     log(f"question: {question[:120]}")
     tools = TeacherTools(screen, mcp_client=mcp_client, fetch=fetch)
-    model = model or GeminiModel()
+    model = model or make_model()
     max_steps = int(os.environ.get("TEACHER_MAX_STEPS", "6"))
     history = clean_history(history)
     if history:
