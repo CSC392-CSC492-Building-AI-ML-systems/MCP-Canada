@@ -19,7 +19,12 @@ from .models import (
 from .agent import TeacherUnavailable, ask_teacher
 from .mcp_canada_cache import fetch_from_mcp_canada
 from .services import get_health
+from . import derived_census
+from .boundary_crosswalk import boundary_links
+from .parks import ParksUnavailable, nearby_parks
+from .land_use import LandUseUnavailable, land_use
 from . import transit
+from . import inflation
 
 
 @require_GET
@@ -54,6 +59,8 @@ def catalog(request):
             "id", "label", "unit", "definition", "universe", "statistic",
             "dimensions",
         )),
+        # How each 2021 (158) neighbourhood relates to the earlier (140) ones.
+        "boundary_links": boundary_links(),
     })
 
 
@@ -71,12 +78,20 @@ def observations(request):
             status=400,
         )
 
-    rows = Observation.objects.filter(**filters).order_by(
+    rows = list(Observation.objects.filter(**filters).order_by(
         "reference_year", "period", "id",
     ).values(
         "census_year", "reference_year", "period", "value", "status",
         "source_locator", "notes",
-    )
+    ))
+    if not rows:
+        geography_set = Geography.objects.filter(id=filters["geography_id"]).values_list(
+            "geography_set_id", flat=True).first()
+        if geography_set and derived_census.applies(geography_set, filters["source_id"]):
+            derived = derived_census.derive(filters["source_id"], filters["indicator_id"], [filters["geography_id"]])
+            return JsonResponse({"observations": [
+                {k: v for k, v in row.items() if k not in ("geography_id", "name")} for row in derived
+            ]})
     return JsonResponse({
         "observations": [
             {**row, "value": str(row["value"]) if row["value"] is not None else None}
@@ -103,6 +118,10 @@ def observations_batch(request):
         if not year.isdigit():
             return JsonResponse({"error": "reference_year must be a year"}, status=400)
         filters["reference_year"] = int(year)
+    if derived_census.applies(filters["geography__geography_set_id"], filters["source_id"]):
+        # The 2021 Census is published only on the 158 boundaries; derive the 140 values.
+        return JsonResponse({"observations": derived_census.derive(
+            filters["source_id"], filters["indicator_id"], reference_year=filters.get("reference_year"))})
     rows = Observation.objects.filter(**filters).order_by(
         "geography_id", "reference_year", "period", "id",
     ).values(
@@ -152,7 +171,47 @@ def places(request):
         "sources": list(SourceRelease.objects.filter(
             id__in={row["source_id"] for row in rows},
         ).values("id", "publisher", "title", "url", "coverage")),
+        # Tells "none in this area" apart from "this list was never imported".
+        "category_loaded": Place.objects.filter(category=category).exists(),
     })
+
+
+@require_GET
+def parks_nearby(request):
+    """City parks around a point: distance to each park's edge, the closest few, how many
+    are within 1 km, and park outlines inside bbox=minLon,minLat,maxLon,maxLat."""
+    try:
+        longitude = float(request.GET.get("longitude", ""))
+        latitude = float(request.GET.get("latitude", ""))
+        west, south, east, north = (float(x) for x in request.GET.get("bbox", "").split(","))
+    except ValueError:
+        return JsonResponse({"error": "Required: longitude, latitude and bbox=minLon,minLat,maxLon,maxLat"}, status=400)
+    if not (-180 <= longitude <= 180 and -90 <= latitude <= 90 and -180 <= west <= east <= 180 and -90 <= south <= north <= 90):
+        return JsonResponse({"error": "Coordinates are out of range"}, status=400)
+    try:
+        return JsonResponse(nearby_parks(longitude, latitude, (west, south, east, north)))
+    except ParksUnavailable as exc:
+        # Not loaded is a normal state for a local database, not an error.
+        return JsonResponse({"category_loaded": False, "reason": str(exc), "within_1km": None, "nearest": [],
+                             "features": {"type": "FeatureCollection", "features": []}, "as_of": None, "source": None})
+
+
+@require_GET
+def land_use_view(request):
+    """Zoning (By-law 569-2013) inside one neighbourhood: clipped zone polygons and each
+    category's share of the neighbourhood's area. Permitted use, present day."""
+    geography_id = request.GET.get("geography_id", "").strip()
+    if not geography_id:
+        return JsonResponse({"error": "Required query parameter: geography_id"}, status=400)
+    try:
+        return JsonResponse(land_use(geography_id))
+    except LookupError as exc:
+        return JsonResponse({"error": str(exc)}, status=404)
+    except LandUseUnavailable as exc:
+        # Not loaded is a normal state for a local database, not an error.
+        return JsonResponse({"category_loaded": False, "reason": str(exc), "geography_id": geography_id,
+                             "features": {"type": "FeatureCollection", "features": []}, "shares": [],
+                             "not_covered_percent": None, "as_of": None, "source": None})
 
 
 @require_GET
@@ -507,3 +566,267 @@ def transit_commute(request):
                    "250 m between stops, with 1 minute to change vehicles."),
         "results": transit.commute_times(index, destination, origins, arrive_by),
     })
+
+
+# --------------------------------------------------------------------------- inflation (CPI)
+
+def _optional_year(request, name):
+    """A year query parameter that may be left out; raises InvalidInflationRequest when malformed."""
+    raw = request.GET.get(name)
+    if raw is None or raw.strip() == "":
+        return None
+    return inflation.parse_year(raw, name)
+
+
+@require_GET
+def cpi_annual(request):
+    """Annual CPI for every year in the database, with each year's status.
+
+    Optional query parameters: start_year and end_year (inclusive).
+    """
+    try:
+        start_year = _optional_year(request, "start_year")
+        end_year = _optional_year(request, "end_year")
+    except inflation.InvalidInflationRequest as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    if start_year is not None and end_year is not None and start_year > end_year:
+        return JsonResponse({"error": "start_year must not be after end_year."}, status=400)
+
+    try:
+        table = inflation.load_cpi_table()
+    except inflation.InflationDataUnavailable as exc:
+        return JsonResponse({"error": str(exc)}, status=503)
+
+    return JsonResponse(inflation.table_as_dict(table, start_year, end_year))
+
+
+@require_GET
+def cpi_convert(request):
+    """Convert an amount from one year's dollars into another year's dollars.
+
+    Required query parameters: amount, from_year, to_year.
+    A year without a complete CPI gives status "not_adjusted" with a reason, never a guess.
+    """
+    try:
+        amount = inflation.parse_amount(request.GET.get("amount"), "amount")
+        from_year = inflation.parse_year(request.GET.get("from_year"), "from_year")
+        to_year = inflation.parse_year(request.GET.get("to_year"), "to_year")
+    except inflation.InvalidInflationRequest as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+
+    try:
+        table = inflation.load_cpi_table()
+    except inflation.InflationDataUnavailable as exc:
+        return JsonResponse({"error": str(exc)}, status=503)
+
+    result = inflation.adjust_amount(amount, from_year, to_year, table)
+    return JsonResponse({
+        **result.as_dict(),
+        "source": table.source.as_dict() if table.source else None,
+    })
+
+
+@require_GET
+def cpi_real_change(request):
+    """Change between two values from two years, before and after inflation.
+
+    Required query parameters: from_value, to_value, from_year, to_year.
+    """
+    try:
+        from_value = inflation.parse_amount(request.GET.get("from_value"), "from_value")
+        to_value = inflation.parse_amount(request.GET.get("to_value"), "to_value")
+        from_year = inflation.parse_year(request.GET.get("from_year"), "from_year")
+        to_year = inflation.parse_year(request.GET.get("to_year"), "to_year")
+    except inflation.InvalidInflationRequest as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+
+    try:
+        table = inflation.load_cpi_table()
+    except inflation.InflationDataUnavailable as exc:
+        return JsonResponse({"error": str(exc)}, status=503)
+
+    result = inflation.real_change(from_value, to_value, from_year, to_year, table)
+    return JsonResponse({
+        **result.as_dict(),
+        "source": table.source.as_dict() if table.source else None,
+    })
+
+
+def _cpi_table_or_error():
+    """The CPI table, or a 503 response when CPI is not loaded."""
+    try:
+        return inflation.load_cpi_table(), None
+    except inflation.InflationDataUnavailable as exc:
+        return None, JsonResponse({"error": str(exc)}, status=503)
+
+
+def _cpi_source(table):
+    """The source block every CPI response carries."""
+    return table.source.as_dict() if table.source else None
+
+
+@require_GET
+def cpi_convert_month(request):
+    """Convert an amount between two exact months using the monthly CPI.
+
+    Required query parameters: amount, from_period and to_period (each YYYY-MM).
+    """
+    try:
+        amount = inflation.parse_amount(request.GET.get("amount"), "amount")
+        from_period = inflation.parse_month_period(request.GET.get("from_period"), "from_period")
+        to_period = inflation.parse_month_period(request.GET.get("to_period"), "to_period")
+    except inflation.InvalidInflationRequest as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    table, error = _cpi_table_or_error()
+    if error:
+        return error
+    result = inflation.adjust_between_months(amount, from_period, to_period, table)
+    return JsonResponse({
+        **result.as_dict(),
+        "from_period": inflation.period_label(*from_period),
+        "to_period": inflation.period_label(*to_period),
+        "source": _cpi_source(table),
+    })
+
+
+@require_GET
+def cpi_latest(request):
+    """Convert an amount from a complete year into dollars of the latest twelve published months.
+
+    Required query parameters: amount and from_year. The response names the months it used.
+    """
+    try:
+        amount = inflation.parse_amount(request.GET.get("amount"), "amount")
+        from_year = inflation.parse_year(request.GET.get("from_year"), "from_year")
+    except inflation.InvalidInflationRequest as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    table, error = _cpi_table_or_error()
+    if error:
+        return error
+    result, trailing = inflation.adjust_to_latest_months(amount, from_year, table)
+    return JsonResponse({
+        **result.as_dict(),
+        "latest_twelve_months": trailing.as_dict() if trailing else None,
+        "note": "Uses the average of the latest twelve published months, not a calendar-year CPI.",
+        "source": _cpi_source(table),
+    })
+
+
+@require_GET
+def cpi_series(request):
+    """Convert several yearly amounts into one year's dollars.
+
+    Required query parameters: values (YEAR:AMOUNT pairs, such as 2011:1000,2021:1300) and to_year.
+    """
+    try:
+        pairs = inflation.parse_series(request.GET.get("values"), "values")
+        to_year = inflation.parse_year(request.GET.get("to_year"), "to_year")
+    except inflation.InvalidInflationRequest as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    table, error = _cpi_table_or_error()
+    if error:
+        return error
+    results = inflation.adjust_series(pairs, to_year, table)
+    return JsonResponse({
+        "to_year": to_year,
+        "values": [result.as_dict() for result in results],
+        "adjusted_count": sum(1 for result in results if result.was_adjusted),
+        "not_adjusted_count": sum(1 for result in results if not result.was_adjusted),
+        "source": _cpi_source(table),
+    })
+
+
+@require_GET
+def cpi_rates(request):
+    """Year-over-year inflation for every complete year, plus an optional average yearly rate.
+
+    Optional query parameters: from_year and to_year (both, for the average rate) and base_year
+    (to show every year's CPI with base_year = 100).
+    """
+    try:
+        from_year = _optional_year(request, "from_year")
+        to_year = _optional_year(request, "to_year")
+        base_year = _optional_year(request, "base_year")
+    except inflation.InvalidInflationRequest as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    if (from_year is None) != (to_year is None):
+        return JsonResponse({"error": "Give both from_year and to_year, or neither."}, status=400)
+    table, error = _cpi_table_or_error()
+    if error:
+        return error
+
+    response = {"year_over_year": inflation.year_over_year(table), "source": _cpi_source(table)}
+
+    if from_year is not None:
+        rate = inflation.annualized_inflation(from_year, to_year, table)
+        total = inflation.inflation_between(from_year, to_year, table)
+        response["between"] = {
+            "from_year": from_year,
+            "to_year": to_year,
+            "total_inflation_percent": inflation.decimal_to_string(total, places=2),
+            "average_yearly_inflation_percent": inflation.decimal_to_string(rate, places=2),
+            "reason": None if rate is not None else (
+                table.missing_reason(from_year) if table.value_for(from_year) is None else table.missing_reason(to_year)
+            ),
+        }
+
+    if base_year is not None:
+        try:
+            rebased = inflation.rebase(table, base_year)
+        except inflation.InvalidInflationRequest as exc:
+            return JsonResponse({"error": str(exc)}, status=400)
+        response["rebased"] = {
+            "base_year": base_year,
+            "index": [
+                {"year": year, "value": inflation.decimal_to_string(value, places=2)}
+                for year, value in sorted(rebased.items())
+            ],
+        }
+
+    trailing = inflation.latest_trailing_cpi(table)
+    response["latest_twelve_months"] = trailing.as_dict() if trailing else None
+    return JsonResponse(response)
+
+
+@require_GET
+def cpi_census_adjust(request):
+    """Adjust a Census value from the year it actually refers to.
+
+    Required query parameters: amount, census_year, measure (income, after_tax_income,
+    shelter_cost or rent) and to_year. Census income refers to the year before the Census.
+    """
+    try:
+        amount = inflation.parse_amount(request.GET.get("amount"), "amount")
+        census_year = inflation.parse_year(request.GET.get("census_year"), "census_year")
+        to_year = inflation.parse_year(request.GET.get("to_year"), "to_year")
+        measure = (request.GET.get("measure") or "").strip()
+        reference_year = inflation.census_reference_year(census_year, measure)
+    except inflation.InvalidInflationRequest as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    table, error = _cpi_table_or_error()
+    if error:
+        return error
+    result = inflation.adjust_amount(amount, reference_year, to_year, table)
+    return JsonResponse({
+        **result.as_dict(),
+        "census_year": census_year,
+        "measure": measure,
+        "reference_year": reference_year,
+        "source": _cpi_source(table),
+    })
+
+
+@require_GET
+def cpi_affordability_trend(request):
+    """Rent as a share of income across years, and whether rent outpaced income after inflation.
+
+    Required query parameter: points (YEAR:MONTHLY_RENT:ANNUAL_INCOME items, at least two).
+    """
+    try:
+        triples = inflation.parse_affordability_points(request.GET.get("points"), "points")
+    except inflation.InvalidInflationRequest as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    table, error = _cpi_table_or_error()
+    if error:
+        return error
+    return JsonResponse({**inflation.affordability_trend(triples, table), "source": _cpi_source(table)})

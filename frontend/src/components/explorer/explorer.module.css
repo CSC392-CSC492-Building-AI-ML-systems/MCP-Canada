@@ -91,10 +91,19 @@
 .scoreRow > div span:last-child { font-size: 10px; color: #826a4a; }
 .scoreTrack { display: block; background: var(--cream); height: 6px; border-radius: 3px; }
 .needsTable { table-layout: fixed; font-size: 11px; }
+.closestWalks { margin-top: 8px; font-size: 11px; color: var(--muted); }
+.closestWalks summary { cursor: pointer; color: var(--ink); font-weight: 600; padding: 4px 0; }
+.closestWalks h3 { margin: 8px 0 3px; font-size: 11px; color: var(--ink); }
+.closestWalks ol { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.closestWalks li { display: flex; justify-content: space-between; gap: 10px; }
+.closestWalks li span:first-child { min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
+.closestWalks li span:last-child { flex-shrink: 0; text-align: right; }
 .needsTable caption { text-align: left; color: var(--muted); font-size: 11px; padding-bottom: 7px; }
 .needsTable th,.needsTable td { padding: 10px 0; border-bottom: 1px solid #d6cfba; font-size: 11px; text-align: right; color: var(--muted); }
 .needsTable th:first-child { width: 35%; text-align: left; }
 .needsTable tbody th { color: var(--ink); font-weight: 400; }
+.changeList { display: grid; gap: 6px; padding-left: 16px; font-size: 13px; line-height: 1.5; }
+.majorChange { margin-left: 6px; padding: 1px 6px; border: 1px solid #994923; border-radius: 999px; color: #994923; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
 .missingNotice,.contextCard { background: var(--cream); border-radius: 10px; padding: 12px; display: grid; gap: 6px; }
 .missingNotice h2 { font-size: 12px; color: #994923; }
 .missingNotice p { color: #87583a; font-size: 12px; line-height: 1.5; }
@@ -187,3 +196,8 @@
 .scoreTrack > span { display: block; height: 100%; background: #6d8c54; border-radius: 3px; }
 .tripNote { margin: 6px 0 0; color: var(--muted); font-size: 11px; }
 .quickStats small { display: block; font-size: 10px; font-weight: 400; color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
+
+.quickStats a { color: var(--green); font-size: 11px; font-weight: 600; overflow-wrap: anywhere; }
+.profilePrompt { padding: 14px; border-radius: 10px; background: var(--cream); }
+.profilePrompt a { color: var(--green); font-weight: 700; }
+.profilePrompt p:last-child { margin-bottom: 0; }
