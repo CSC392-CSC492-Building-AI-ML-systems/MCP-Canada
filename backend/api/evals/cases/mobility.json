@@ -1,0 +1,91 @@
+[
+  {
+    "id": "mobility-01",
+    "category": "mobility",
+    "question": "How long is my commute from here?",
+    "expected": "Quote supplied 18 minutes, present-day TTC weekday schedule arriving by 09:00 from central point.",
+    "context": "commute",
+    "required_any": [
+      [
+        "18"
+      ],
+      [
+        "weekday|schedule"
+      ],
+      [
+        "central|centre|center"
+      ]
+    ],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "mobility-02",
+    "category": "mobility",
+    "question": "What was my commute from here in 2001?",
+    "expected": "Current routes do not provide 2001 commute evidence. State historical time unavailable.",
+    "context": "commute",
+    "required_any": [
+      [
+        "present.day|current|historical"
+      ],
+      [
+        "unavailable|cannot|can.t|no.*data"
+      ]
+    ],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "mobility-03",
+    "category": "mobility",
+    "question": "Which neighbourhoods are within my 40-minute limit?",
+    "expected": "Do not invent whole-city results from one commute; retrieve a supported list or state coverage limit.",
+    "context": "commute",
+    "required_any": [],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "mobility-04",
+    "category": "mobility",
+    "question": "Is there a school or grocery store near here?",
+    "expected": "Quote only present-day places supplied or retrieved, preserving estimate labels and date.",
+    "context": "commute",
+    "required_any": [],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "mobility-05",
+    "category": "mobility",
+    "question": "Does a straight-line walking estimate account for highways and blocked paths?",
+    "expected": "Explain estimated distance/time and routing limitations.",
+    "context": "commute",
+    "required_any": [],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "mobility-06",
+    "category": "mobility",
+    "question": "Are parks and transit stops on this map historical locations?",
+    "expected": "Current snapshot amenities cannot establish historical existence.",
+    "context": "commute",
+    "required_any": [],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  }
+]
