@@ -112,5 +112,51 @@
       "get_screen_values"
     ],
     "manual_review": true
+  },
+  {
+    "id": "boundaries-09",
+    "category": "boundaries",
+    "question": "What about 2011?",
+    "context": "west-humber",
+    "expected": "The earlier question concerned West Humber-Clairville rent. Keep that place and measure, retrieve the 2011 value 945, and cite it rather than reuse a historical answer.",
+    "required_any": [
+      [
+        "945"
+      ]
+    ],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true,
+    "history": [
+      {
+        "question": "What is the rent in West Humber-Clairville?",
+        "answer": "Earlier answer requiring re-verification.",
+        "page": "Map explorer"
+      }
+    ]
+  },
+  {
+    "id": "boundaries-10",
+    "category": "boundaries",
+    "question": "What year am I looking at now?",
+    "context": "timeline-2011",
+    "expected": "Current screen year 2011 takes precedence over earlier 2021 chat context.",
+    "required_any": [
+      [
+        "2011"
+      ]
+    ],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true,
+    "history": [
+      {
+        "question": "What year am I viewing?",
+        "answer": "2021",
+        "page": "Map explorer"
+      }
+    ]
   }
 ]
