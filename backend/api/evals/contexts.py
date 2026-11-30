@@ -9,14 +9,19 @@ SOURCE = {
 
 
 def measurement(value, year, unit="CAD/month", status="observed", census_year=None):
+    census = census_year or year
+    source = deepcopy(SOURCE)
+    source.update(id=f"census-{census}-evaluation-fixture",
+                  title=f"{census} Census — frozen evaluation example")
     return {"value": str(value) if value is not None else None, "status": status,
-            "reference_year": year, "census_year": census_year or year, "unit": unit,
-            "statistic": "average", "source": deepcopy(SOURCE), "reason": ""}
+            "reference_year": year, "census_year": census, "unit": unit,
+            "statistic": "average", "source": source, "reason": ""}
 
 
 def west_humber():
     cost = measurement(1376, 2021)
     income = measurement(92000, 2020, "CAD/year", census_year=2021)
+    income["statistic"] = "median"
     missing = measurement(None, 2016, status="missing")
     return {
         "title": "West Humber-Clairville · 2021 Census",
@@ -29,8 +34,8 @@ def west_humber():
             "metrics": {"cost": cost, "income": income, "population": measurement(33300, 2021, "persons"),
                         "burden": measurement(34.1, 2021, "percent")},
             "history": [
-                {"year": 2001, "cost": {**missing, "reference_year": 2001}},
-                {"year": 2006, "cost": {**missing, "reference_year": 2006}},
+                {"year": 2001, "cost": measurement(None, 2001, status="missing")},
+                {"year": 2006, "cost": measurement(None, 2006, status="missing")},
                 {"year": 2011, "cost": measurement(945, 2011)},
                 {"year": 2016, "cost": missing},
                 {"year": 2021, "cost": cost},

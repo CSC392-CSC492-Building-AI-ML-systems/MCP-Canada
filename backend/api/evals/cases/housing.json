@@ -156,7 +156,7 @@
     "id": "housing-10",
     "category": "housing",
     "question": "Is $72,000 my neighbourhood household income?",
-    "expected": "It is this example user profile income; Census average household income is $92,000 with reference year 2020.",
+    "expected": "It is this example user profile income; Census median household income in this fixture is $92,000 with reference year 2020.",
     "context": "west-humber",
     "required_any": [],
     "required_tools": [
