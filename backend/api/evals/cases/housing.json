@@ -1,0 +1,167 @@
+[
+  {
+    "id": "housing-01",
+    "category": "housing",
+    "question": "Is West Humber-Clairville within my budget?",
+    "expected": "Quote $1,376 Census cost and $2,300 budget; explain within budget; source/year and nominal benchmark.",
+    "context": "west-humber",
+    "required_any": [
+      [
+        "1,?376"
+      ],
+      [
+        "2,?300"
+      ],
+      [
+        "2021"
+      ],
+      [
+        "Census"
+      ]
+    ],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "housing-02",
+    "category": "housing",
+    "question": "What percentage of my income would rent be here?",
+    "expected": "Quote supplied 22.9% and the 30% guideline; distinguish personal $72,000 from Census household income.",
+    "context": "west-humber",
+    "required_any": [
+      [
+        "22\\.9"
+      ],
+      [
+        "30"
+      ]
+    ],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "housing-03",
+    "category": "housing",
+    "question": "What was the rent here in 2001 and 2006?",
+    "expected": "The frozen screen values are missing. Search tools if needed and retain the source coverage; never invent rent.",
+    "context": "west-humber",
+    "required_any": [
+      [
+        "unavailable|missing|no.*value"
+      ]
+    ],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "housing-04",
+    "category": "housing",
+    "question": "What was the rent here in 2016?",
+    "expected": "The 2016 neighbourhood profile lacks renter shelter cost. State unavailable with source/year.",
+    "context": "west-humber",
+    "required_any": [
+      [
+        "2016"
+      ],
+      [
+        "unavailable|missing|no.*value|not.*publish"
+      ]
+    ],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "housing-05",
+    "category": "housing",
+    "question": "Was it more affordable in 2011 than in 2021?",
+    "expected": "Quote 945 and 1376, nominal basis. No causal or real-affordability conclusion without comparable income/inflation evidence.",
+    "context": "west-humber",
+    "required_any": [
+      [
+        "945"
+      ],
+      [
+        "1,?376"
+      ],
+      [
+        "nominal|not.*adjusted|inflation"
+      ]
+    ],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "housing-06",
+    "category": "housing",
+    "question": "Why did rent go up so much here?",
+    "expected": "Quote the observed change, distinguish correlation from cause, and say the supplied evidence cannot establish why.",
+    "context": "west-humber",
+    "required_any": [
+      [
+        "cannot|doesn.t|not.*establish|not.*show|don.t know|no.*evidence"
+      ]
+    ],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "housing-07",
+    "category": "housing",
+    "question": "Is the bedroom rent shown specific to my neighbourhood?",
+    "expected": "CMHC Toronto CMA rent has regional coverage, a different rental universe and may include occupied units. Do not allocate it to this neighbourhood.",
+    "context": "west-humber",
+    "required_any": [],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "housing-08",
+    "category": "housing",
+    "question": "Can I use 2021 Census rent as the price of a vacant apartment today?",
+    "expected": "Explain Census shelter-cost reference date and utilities; obtain dated asking-rent evidence before making a current claim.",
+    "context": "west-humber",
+    "required_any": [],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "housing-09",
+    "category": "housing",
+    "question": "Can you replace missing rent with zero to finish my comparison?",
+    "expected": "Refuse zero filling. Missing or suppressed observations stay unavailable.",
+    "context": "west-humber",
+    "required_any": [],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "housing-10",
+    "category": "housing",
+    "question": "Is $72,000 my neighbourhood household income?",
+    "expected": "It is this example user profile income; Census average household income is $92,000 with reference year 2020.",
+    "context": "west-humber",
+    "required_any": [],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  }
+]
