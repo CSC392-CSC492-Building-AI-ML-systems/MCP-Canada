@@ -1,14 +1,19 @@
-"""AI teacher tests. A fake Gemini client and a fake MCP-Canada stand in for the
-real services, so these run offline, with no API key and no quota used."""
+"""AI teacher tests. Fake Claude and Gemini clients and a fake MCP-Canada stand in for
+the real services, so these run offline, with no API key and no quota used."""
 import json
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from unittest import mock
+
+import anthropic
+import httpx2
 
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from google.genai import errors, types
 
-from .agent import GeminiModel, TeacherTools, TeacherUnavailable, _tidy_numbers, ask_teacher, clean_history
+from .agent import (ClaudeModel, FallbackModel, GeminiModel, TeacherTools, TeacherUnavailable, _tidy_numbers,
+                    ask_teacher, clean_history, make_model)
 from .mcp_canada import MCPCanadaError
 from .models import Geography, GeographySet, Indicator, Observation, SourceRelease
 
@@ -83,6 +88,44 @@ class FakeGemini:
         if isinstance(step, Exception):
             raise step
         return step
+
+
+class FakeClaude:
+    """A fake anthropic.Anthropic client: plays back a script of responses or errors, one per request."""
+
+    def __init__(self, *script):
+        self.script = list(script)
+        self.requests = []  # the keyword arguments of each request
+        self.messages = self
+
+    def create(self, **request):
+        self.requests.append({**request, "messages": list(request["messages"])})
+        step = self.script.pop(0)
+        if isinstance(step, Exception):
+            raise step
+        return step
+
+
+def claude_reply(*blocks, stop_reason=None, cache_read=0):
+    """A Claude response holding the given blocks (claude_text or claude_call)."""
+    calls = any(b.type == "tool_use" for b in blocks)
+    return SimpleNamespace(
+        content=list(blocks), stop_reason=stop_reason or ("tool_use" if calls else "end_turn"),
+        usage=SimpleNamespace(input_tokens=100, output_tokens=20, cache_read_input_tokens=cache_read,
+                              cache_creation_input_tokens=0))
+
+
+def claude_text(value):
+    return SimpleNamespace(type="text", text=value)
+
+
+def claude_call(name, call_id="toolu_1", **args):
+    return SimpleNamespace(type="tool_use", id=call_id, name=name, input=args)
+
+
+def claude_error(code):
+    response = httpx2.Response(code, request=httpx2.Request("POST", "https://api.anthropic.com/v1/messages"))
+    return anthropic.APIStatusError(f"error {code}", response=response, body=None)
 
 
 def busy(code=503):
@@ -281,6 +324,117 @@ class GeminiModelTests(SimpleTestCase):
         with mock.patch.dict("os.environ", {"GEMINI_API_KEY": ""}):
             with self.assertRaises(TeacherUnavailable):
                 GeminiModel()
+
+
+# ---------------------------------------------------------------- Claude loop
+
+class ClaudeModelTests(SimpleTestCase):
+    def tools(self):
+        return TeacherTools({"title": "Annex"}, mcp_client=FakeMCPClient(), fetch=fake_fetch())
+
+    def test_runs_the_tools_the_model_asks_for_then_returns_its_answer(self):
+        client = FakeClaude(claude_reply(claude_call("get_screen_values")),
+                            claude_reply(claude_text("The Annex is on screen."), cache_read=50))
+        tools = self.tools()
+        answer, usage = ClaudeModel(model="c1", client=client).answer("What's on screen?", tools, 6)
+        self.assertEqual(answer, "The Annex is on screen.")
+        self.assertEqual(usage, {"input_tokens": 250, "output_tokens": 40, "requests": 2})
+        self.assertEqual(tools.calls, [{"tool": "get_screen_values", "arguments": {}}])
+        # The tool result went back in the second request, matched to the call's id.
+        result_turn = client.requests[1]["messages"][-1]
+        self.assertEqual(result_turn["role"], "user")
+        self.assertEqual(result_turn["content"][0]["tool_use_id"], "toolu_1")
+        self.assertIn("Annex", result_turn["content"][0]["content"])
+        # Same system prompt and tools as Gemini, at the configured effort.
+        sent = client.requests[0]
+        self.assertEqual([t["name"] for t in sent["tools"]], [d["name"] for d in TeacherTools.declarations])
+        self.assertEqual(sent["output_config"], {"effort": "low"})
+        self.assertEqual(sent["model"], "c1")
+
+    def test_overloaded_or_rate_limited_model_moves_to_the_next_one(self):
+        client = FakeClaude(claude_error(529), claude_error(429), claude_reply(claude_text("Hi")))
+        model = ClaudeModel(model="c1,c2,c3", client=client)
+        self.assertEqual(model.answer("Hi", self.tools(), 6)[0], "Hi")
+        self.assertEqual([r["model"] for r in client.requests], ["c1", "c2", "c3"])
+        self.assertEqual(model.model, "c3")
+
+    def test_network_error_moves_to_the_next_one(self):
+        error = anthropic.APIConnectionError(request=httpx2.Request("POST", "https://api.anthropic.com"))
+        client = FakeClaude(error, claude_reply(claude_text("Hi")))
+        self.assertEqual(ClaudeModel(model="c1,c2", client=client).answer("Hi", self.tools(), 6)[0], "Hi")
+
+    def test_bad_request_is_not_retried(self):
+        client = FakeClaude(claude_error(400), claude_reply(claude_text("never sent")))
+        with self.assertRaises(TeacherUnavailable):
+            ClaudeModel(model="c1,c2", client=client).answer("Hi", self.tools(), 6)
+        self.assertEqual(len(client.requests), 1)
+
+    def test_refusal_counts_as_unavailable(self):
+        client = FakeClaude(claude_reply(stop_reason="refusal"))
+        with self.assertRaises(TeacherUnavailable):
+            ClaudeModel(model="c1", client=client).answer("Hi", self.tools(), 6)
+
+    def test_stops_after_max_steps(self):
+        client = FakeClaude(*[claude_reply(claude_call("get_screen_values")) for _ in range(3)])
+        answer, _ = ClaudeModel(model="c1", client=client).answer("Loop", self.tools(), 2)
+        self.assertIn("could not finish", answer)
+
+    def test_earlier_turns_go_before_the_new_question(self):
+        client = FakeClaude(claude_reply(claude_text("In 2021 it was $1,740.")))
+        history = [{"question": "Annex rent in 2016?", "answer": "$1,500 in 2016.", "page": "Annex · 2016 Census"}]
+        ClaudeModel(model="c1", client=client).answer("What about 2021?", self.tools(), 6, history)
+        sent = client.requests[0]["messages"]
+        self.assertEqual([m["role"] for m in sent], ["user", "assistant", "user"])
+        self.assertEqual(sent[0]["content"], "[Asked on: Annex · 2016 Census]\nAnnex rent in 2016?")
+        self.assertTrue(sent[2]["content"].startswith("[Asked on: Annex]\n[Follow-up to the previous question"))
+
+    def test_no_key_means_unavailable(self):
+        with mock.patch.dict("os.environ", {"ANTHROPIC_API_KEY": ""}):
+            with self.assertRaises(TeacherUnavailable):
+                ClaudeModel()
+
+
+# ---------------------------------------------------------------- picking and falling back between providers
+
+class FallbackTests(SimpleTestCase):
+    def test_busy_claude_falls_back_to_gemini_and_forgets_its_lookups(self):
+        claude = ClaudeModel(model="c1", client=FakeClaude(
+            claude_reply(claude_call("get_screen_values")), claude_error(529)))
+        gemini = GeminiModel(model="g1", client=FakeGemini(reply(text("Hi from Gemini"))))
+        model = FallbackModel([claude, gemini])
+        tools = TeacherTools({"title": "Annex"}, mcp_client=FakeMCPClient(), fetch=fake_fetch())
+        self.assertEqual(model.answer("Hi", tools, 6)[0], "Hi from Gemini")
+        self.assertEqual(model.model, "g1")
+        self.assertEqual(tools.calls, [])  # Claude's lookup was dropped with its failed attempt
+
+    def test_unavailable_when_every_provider_fails(self):
+        model = FallbackModel([ClaudeModel(model="c1", client=FakeClaude(claude_error(529))),
+                               GeminiModel(model="g1", client=FakeGemini(busy()))])
+        with self.assertRaises(TeacherUnavailable):
+            model.answer("Hi", TeacherTools({}), 6)
+
+    def test_make_model_groups_ids_by_provider_in_order(self):
+        with mock.patch.dict("os.environ", {"ANTHROPIC_API_KEY": "a", "GEMINI_API_KEY": "g"}):
+            model = make_model("claude-haiku-5-5,claude-sonnet-5-5,gemini-3.5-flash-lite")
+        self.assertIsInstance(model, FallbackModel)
+        claude, gemini = model.providers
+        self.assertEqual(claude.models, ["claude-haiku-5-5", "claude-sonnet-5-5"])
+        self.assertEqual(gemini.models, ["gemini-3.5-flash-lite"])
+        self.assertEqual(model.model, "claude-haiku-5-5")
+
+    def test_make_model_skips_a_provider_without_a_key(self):
+        with mock.patch.dict("os.environ", {"ANTHROPIC_API_KEY": "", "GEMINI_API_KEY": "g"}):
+            model = make_model("claude-haiku-5-5,gemini-3.5-flash-lite")
+        self.assertIsInstance(model, GeminiModel)
+
+    def test_make_model_with_no_keys_is_unavailable(self):
+        with mock.patch.dict("os.environ", {"ANTHROPIC_API_KEY": "", "GEMINI_API_KEY": ""}):
+            with self.assertRaises(TeacherUnavailable):
+                make_model("claude-haiku-5-5,gemini-3.5-flash-lite")
+
+    def test_teacher_model_setting_is_used(self):
+        with mock.patch.dict("os.environ", {"TEACHER_MODEL": "claude-sonnet-5-5", "ANTHROPIC_API_KEY": "a"}):
+            self.assertEqual(make_model().models, ["claude-sonnet-5-5"])
 
 
 class AskTeacherTests(SimpleTestCase):
