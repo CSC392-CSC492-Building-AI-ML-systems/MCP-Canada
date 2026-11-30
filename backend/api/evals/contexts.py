@@ -8,15 +8,15 @@ SOURCE = {
 }
 
 
-def measurement(value, year, unit="CAD/month", status="observed"):
+def measurement(value, year, unit="CAD/month", status="observed", census_year=None):
     return {"value": str(value) if value is not None else None, "status": status,
-            "reference_year": year, "census_year": 2021, "unit": unit,
+            "reference_year": year, "census_year": census_year or year, "unit": unit,
             "statistic": "average", "source": deepcopy(SOURCE), "reason": ""}
 
 
 def west_humber():
     cost = measurement(1376, 2021)
-    income = measurement(92000, 2020, "CAD/year")
+    income = measurement(92000, 2020, "CAD/year", census_year=2021)
     missing = measurement(None, 2016, status="missing")
     return {
         "title": "West Humber-Clairville · 2021 Census",
