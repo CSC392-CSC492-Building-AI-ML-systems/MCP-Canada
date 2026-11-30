@@ -239,7 +239,9 @@ export type ScreenScore = {
   match_score: number | null;
   based_on: string;
   why: string[];
-  factors: { factor: string; weight: number; score: number | null; note: string }[];
+  /** `method` (scored factors only) says how the factor is scored and from which source, so the
+   * teacher names that source instead of guessing one. */
+  factors: { factor: string; weight: number; score: number | null; note: string; method?: string }[];
 };
 
 export function screenScore(neighbourhood: string, breakdown: Breakdown): ScreenScore {
@@ -253,6 +255,7 @@ export function screenScore(neighbourhood: string, breakdown: Breakdown): Screen
       note: f.status === "scored" ? f.detail
         : f.status === "unavailable" ? `Unavailable: ${f.reason}. Left out of the score.`
         : "Off (weight 0 in the profile). Left out of the score.",
+      ...(f.status === "scored" ? { method: f.method } : {}),
     })),
   };
 }
