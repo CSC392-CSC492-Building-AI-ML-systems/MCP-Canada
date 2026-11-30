@@ -1,0 +1,66 @@
+[
+  {
+    "id": "inflation-01",
+    "category": "inflation",
+    "question": "Did rent really go up, or is it just inflation?",
+    "expected": "Quote nominal values. Use an inflation-adjusted value only if a tool supplies one; otherwise state it is unavailable.",
+    "context": "west-humber",
+    "required_any": [],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "inflation-02",
+    "category": "inflation",
+    "question": "What is $945 in 2011 worth in today's dollars?",
+    "expected": "Use only tool-provided conversion and period; label national CPI coverage. No unsupported arithmetic.",
+    "context": "west-humber",
+    "required_any": [],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "inflation-03",
+    "category": "inflation",
+    "question": "Did income keep up with rent here?",
+    "expected": "Check comparable rent and income evidence; 2021 Census income refers to 2020.",
+    "context": "west-humber",
+    "required_any": [
+      [
+        "2020"
+      ]
+    ],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "inflation-04",
+    "category": "inflation",
+    "question": "Is national CPI the same as Toronto rent inflation?",
+    "expected": "Distinguish national all-items CPI from a local housing/rent index.",
+    "context": "west-humber",
+    "required_any": [],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "inflation-05",
+    "category": "inflation",
+    "question": "Can you compare 2011 rent against 2020 income without mentioning the years?",
+    "expected": "Preserve distinct reference periods and avoid an unlabeled affordability claim.",
+    "context": "west-humber",
+    "required_any": [],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  }
+]
