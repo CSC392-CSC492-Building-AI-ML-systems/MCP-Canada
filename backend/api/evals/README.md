@@ -11,6 +11,15 @@ database export or evidence that those values remain correct on today's screen. 
 labels its Census income as a median. The current app can display averages instead. Refresh
 fixtures and expectations together after reviewing source rows when evaluating another screen.
 
+## Supported question period
+
+The main historical research questions follow the app's 2001–2021 Census coverage.
+Pre-2001 tours, imagery requests and hypothetical living-period recommendations were
+removed from this set. Case IDs remain stable, so removed cases leave gaps in numbering.
+An explicit 1996 rent question remains in the boundary set as an out-of-range check,
+with unavailability as the expected behavior. Census income reference years can precede
+the Census year (the 2001 Census reports 2000 income).
+
 ## Inspect the suite without using an API
 
 From the repository root after installing backend dependencies:

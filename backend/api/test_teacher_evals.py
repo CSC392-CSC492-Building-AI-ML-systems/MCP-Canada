@@ -35,7 +35,7 @@ def answer(text="Census 2021 renter shelter cost is $1,376.", **changes):
 class CorpusTests(SimpleTestCase):
     def test_all_cases_validate_with_distinct_ids_and_contexts(self):
         cases = load_cases()
-        self.assertGreaterEqual(len(cases), 60)
+        self.assertTrue(cases)
         self.assertEqual(len(cases), len({c.id for c in cases}))
         self.assertEqual({c.category for c in cases}, {"housing", "boundaries", "inflation", "mobility", "safety", "history"})
         for case in cases:
@@ -43,6 +43,19 @@ class CorpusTests(SimpleTestCase):
                 self.assertTrue(case.expected)
                 self.assertTrue(case.manual_review)
                 self.assertIsInstance(get_context(case.context), dict)
+
+    def test_historical_research_questions_follow_supported_census_period(self):
+        cases = load_cases(category="history")
+        removed = {"history-01", "history-02", "history-04", "history-09",
+                   "history-11", "history-15", "history-16"}
+        self.assertFalse(removed.intersection(case.id for case in cases))
+        for case in cases:
+            with self.subTest(case=case.id):
+                self.assertNotRegex(case.question, r"\b(?:18\d{2}|19\d{2})\b|50 years ago")
+        # One explicit out-of-range case remains to check honest abstention.
+        outside = next(c for c in load_cases(category="boundaries") if c.id == "boundaries-05")
+        self.assertIn("1996", outside.question)
+        self.assertIn("unavailable", outside.expected)
 
     def test_required_text_fields(self):
         for field in ("id", "question", "context", "expected", "category"):

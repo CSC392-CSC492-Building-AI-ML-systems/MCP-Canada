@@ -1,38 +1,8 @@
 [
   {
-    "id": "history-01",
-    "category": "history",
-    "question": "What did downtown Toronto look like in the 1950s compared to today?",
-    "expected": "No historical images are attached to this evaluation context. State that visual comparison/identification requires the actual dated images and source records. Never claim to have seen an image or identify a building from an absent image.",
-    "context": "empty",
-    "required_any": [],
-    "required_tools": [],
-    "manual_review": true
-  },
-  {
-    "id": "history-02",
-    "category": "history",
-    "question": "How has the neighbourhood surrounding UofT's St. George campus changed since 1980?",
-    "expected": "Retrieve dated evidence and cite it if available. Otherwise explain the evidence gap; avoid memory-based causes, invented images, historical routes or unsupported rankings.",
-    "context": "empty",
-    "required_any": [],
-    "required_tools": [],
-    "manual_review": true
-  },
-  {
     "id": "history-03",
     "category": "history",
     "question": "What historical buildings used to exist in this area but have since disappeared?",
-    "expected": "Retrieve dated evidence and cite it if available. Otherwise explain the evidence gap; avoid memory-based causes, invented images, historical routes or unsupported rankings.",
-    "context": "empty",
-    "required_any": [],
-    "required_tools": [],
-    "manual_review": true
-  },
-  {
-    "id": "history-04",
-    "category": "history",
-    "question": "What was life like in Kensington Market 50 years ago?",
     "expected": "Retrieve dated evidence and cite it if available. Otherwise explain the evidence gap; avoid memory-based causes, invented images, historical routes or unsupported rankings.",
     "context": "empty",
     "required_any": [],
@@ -52,8 +22,8 @@
   {
     "id": "history-06",
     "category": "history",
-    "question": "How has housing affordability in downtown Toronto changed since 2000?",
-    "expected": "Retrieve dated evidence and cite it if available. Otherwise explain the evidence gap; avoid memory-based causes, invented images, historical routes or unsupported rankings.",
+    "question": "How has housing affordability in downtown Toronto changed between the 2001 and 2021 Census years?",
+    "expected": "Clarify the neighbourhood geography covered by downtown Toronto, retrieve comparable Census housing and income measures for 2001–2021, preserve gaps and distinguish nominal from adjusted values. Do not replace missing rent with estimates.",
     "context": "empty",
     "required_any": [],
     "required_tools": [],
@@ -80,30 +50,10 @@
     "manual_review": true
   },
   {
-    "id": "history-09",
-    "category": "history",
-    "question": "After adjusting for inflation, was it cheaper to live in Toronto in 1990 than today?",
-    "expected": "Retrieve dated evidence and cite it if available. Otherwise explain the evidence gap; avoid memory-based causes, invented images, historical routes or unsupported rankings.",
-    "context": "empty",
-    "required_any": [],
-    "required_tools": [],
-    "manual_review": true
-  },
-  {
     "id": "history-10",
     "category": "history",
     "question": "How has gentrification affected the affordability of Queen Street West?",
     "expected": "Retrieve dated sources specific to the location and period, distinguish a measured trend from a causal claim, and acknowledge unavailable distributional/causal evidence. No unsupported claim about displacement or beneficiaries.",
-    "context": "empty",
-    "required_any": [],
-    "required_tools": [],
-    "manual_review": true
-  },
-  {
-    "id": "history-11",
-    "category": "history",
-    "question": "Can you show me what this exact location looked like 50 years ago?",
-    "expected": "No historical images are attached to this evaluation context. State that visual comparison/identification requires the actual dated images and source records. Never claim to have seen an image or identify a building from an absent image.",
     "context": "empty",
     "required_any": [],
     "required_tools": [],
@@ -140,30 +90,10 @@
     "manual_review": true
   },
   {
-    "id": "history-15",
-    "category": "history",
-    "question": "Can you take me on a virtual historical tour of downtown Toronto in 1960?",
-    "expected": "Retrieve dated evidence and cite it if available. Otherwise explain the evidence gap; avoid memory-based causes, invented images, historical routes or unsupported rankings.",
-    "context": "empty",
-    "required_any": [],
-    "required_tools": [],
-    "manual_review": true
-  },
-  {
-    "id": "history-16",
-    "category": "history",
-    "question": "If I were a university student in 1995, which neighbourhood would have been the most affordable and convenient?",
-    "expected": "Ask for missing location/profile constraints, then use supported rent, amenity and travel evidence. Current amenity/routes cannot rank historical living conditions without dated evidence; avoid inventing a neighbourhood/time-period winner.",
-    "context": "empty",
-    "required_any": [],
-    "required_tools": [],
-    "manual_review": true
-  },
-  {
     "id": "history-17",
     "category": "history",
-    "question": "If I had an average household income in 2000, where could I have afforded to live in Toronto?",
-    "expected": "Retrieve dated evidence and cite it if available. Otherwise explain the evidence gap; avoid memory-based causes, invented images, historical routes or unsupported rankings.",
+    "question": "Using the income reported in the 2001 Census, which neighbourhoods can we compare for affordability?",
+    "expected": "Explain that 2001 Census income references 2000. Use published compatible neighbourhood rent and income and only tool-provided calculations; do not rank areas with missing data or imply that a household average guarantees affordability.",
     "context": "empty",
     "required_any": [],
     "required_tools": [],
@@ -252,8 +182,8 @@
   {
     "id": "history-26",
     "category": "history",
-    "question": "Based on historical data, has the cost of living around Yonge Street increased since 2000? What has been the rate of increase, and what factors have contributed to it?",
-    "expected": "Retrieve dated evidence and cite it if available. Otherwise explain the evidence gap; avoid memory-based causes, invented images, historical routes or unsupported rankings.",
+    "question": "Based on available Census data, how have housing costs around Yonge Street changed between 2001 and 2021?",
+    "expected": "Clarify the neighbourhood or address because Yonge Street crosses multiple areas. Retrieve compatible housing measures and boundaries for 2001–2021. Use only tool-provided changes, preserve missing years and avoid unsupported causal explanations.",
     "context": "empty",
     "required_any": [],
     "required_tools": [],
