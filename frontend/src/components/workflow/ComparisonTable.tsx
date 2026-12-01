@@ -5,7 +5,7 @@ import { measuredNumber, money } from "../explorer/NeighbourhoodDetailsPanel";
 import type { NeighbourhoodProfile } from "../explorer/types";
 import type { SearchProfile } from "./state";
 import { type AmenityKey, type ComparisonExtras, type NearbyCategory } from "./comparison-extras";
-import { FACTORS, lifestyleMatch, scoreBreakdown, screenScore } from "./scoring";
+import { FACTORS, lifestyleMatch, scoreBreakdown, screenScore, type Breakdown } from "./scoring";
 import { useTeacherScores } from "./Teacher";
 import { tripMinutes, type CommuteState } from "./commutes";
 import { TripValue, tripNote } from "./TripCells";
@@ -31,6 +31,13 @@ const gapName: Record<NearbyCategory, string> = { library: "libraries", school: 
 
 const noTrips: CommuteState = { work: { status: "no-destination" }, school: { status: "no-destination" } };
 
+/** Same breakdown as the neighbourhood panel and recommendations, so a place scores the same everywhere
+ * (the comparison table and its score chart both use this). Null for a place until its extras load. */
+export function comparisonBreakdowns(profiles: NeighbourhoodProfile[], preferences: SearchProfile | null, extras: ComparisonExtras | null, commutes: CommuteState = noTrips): (Breakdown | null)[] {
+  return profiles.map(p => extras ? scoreBreakdown(measuredNumber(p.metrics.cost), extras.byPlace[p.geography.id], preferences,
+    { work: tripMinutes(commutes.work, p.geography.id), school: tripMinutes(commutes.school, p.geography.id) }) : null);
+}
+
 export function ComparisonTable({ profiles, preferences, extras, commutes = noTrips }: { profiles: NeighbourhoodProfile[]; preferences: SearchProfile | null; extras: ComparisonExtras | null; commutes?: CommuteState }) {
   const costs = profiles.map(p => measuredNumber(p.metrics.cost));
   const cheapest = Math.min(...costs.filter((n): n is number => n !== null));
@@ -40,9 +47,7 @@ export function ComparisonTable({ profiles, preferences, extras, commutes = noTr
   };
   const num = (n: number | null | undefined) => n == null ? "—" : n.toLocaleString("en-CA");
   const pct = (n: number | null | undefined) => n == null ? "—" : `${n.toFixed(1)}%`;
-  // Same breakdown as the neighbourhood panel and recommendations, so a place scores the same everywhere.
-  const breakdowns = profiles.map((p, i) => extras ? scoreBreakdown(costs[i], extras.byPlace[p.geography.id], preferences,
-    { work: tripMinutes(commutes.work, p.geography.id), school: tripMinutes(commutes.school, p.geography.id) }) : null);
+  const breakdowns = comparisonBreakdowns(profiles, preferences, extras, commutes);
   const scores = breakdowns.map(b => b?.score ?? null);
   const best = Math.max(...scores.filter((n): n is number => n !== null));
   useTeacherScores(preferences ? profiles.flatMap((p, i) => { const b = breakdowns[i]; return b ? [screenScore(p.geography.name, b)] : []; }) : null);
