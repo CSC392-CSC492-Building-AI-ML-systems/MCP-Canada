@@ -50,16 +50,15 @@ Live runs consume provider quota and can incur provider charges. --limit explici
 the number of cases. Each case can use several model/tool rounds subject to the agent's own
 step limit. Start with a small limit, then run the same cases/context for each provider.
 
-On current dev, Gemini is available. Claude and cross-provider fallback require Inayah's
-PR #42. Shared-chat cases require PR #41 (included in #42). Before those are merged,
-unsupported cases record execution errors rather than using a different provider silently.
+Claude and cross-provider fallback were added in PR #42, with shared chat from #41.
+Both are now merged into dev. Older checkouts without those changes record unsupported
+provider cases as execution errors rather than silently choosing a different provider.
 The configured mode uses the agent's normal environment-configured provider chain. The claude
 and gemini modes isolate the respective provider classes; a provider may still try its
 configured models. The report records the actual model used.
 
-To validate integration before merge, apply this evaluation-only change to a checkout of #42
-and run manage.py test api.test_teacher_evals api.test_agent. Two fallback tests skip on
-older agent code and run against #42. These deliberately simulate provider failures through
+Run manage.py test api.test_teacher_evals api.test_agent to validate integration.
+Two fallback tests skip on older agent code and run on current dev. These deliberately simulate provider failures through
 the production fallback class, independently of each model's response-quality evaluation.
 
 ## Replay a saved run
@@ -120,3 +119,9 @@ per group required), forbidden contains prohibited patterns, and required_tools 
 evidence calls that must occur. Include history only for a conversation-specific case.
 Use fixture values and tool evidence as references, never a model-generated answer as truth.
 Run the corpus validation and offline tests before making paid calls.
+
+## Recorded live review
+
+The 60-question live run and blank human-review worksheet are in
+[reports/teacher-evaluation-2026-11-30](../../../reports/teacher-evaluation-2026-11-30/README.md).
+These are recorded results, not tests that must all pass in CI. The PDF review copy is local only.
