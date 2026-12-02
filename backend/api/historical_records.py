@@ -1,4 +1,4 @@
-"""Hand-checked historical records the AI teacher may quote.
+"""Saved historical records the AI teacher may quote.
 
 Each record in data/historical_records.json ties a few quotes, copied word for word from a
 named source (City of Toronto, CMHC, news, ...), to one 158-model neighbourhood and a period.

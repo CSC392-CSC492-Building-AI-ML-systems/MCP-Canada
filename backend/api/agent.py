@@ -269,7 +269,7 @@ class TeacherTools:
         },
         {
             "name": "get_historical_records",
-            "description": "Hand-checked records about what happened in a Toronto neighbourhood from 2000 "
+            "description": "Saved records about what happened in a Toronto neighbourhood from 2000 "
                            "on (redevelopment, City designations, gentrification), each with quotes copied "
                            "word for word from a named source, its publisher, year and link. Use for why or "
                            "what-happened questions. Returns a note when no record is linked.",
