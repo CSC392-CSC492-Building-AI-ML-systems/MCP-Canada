@@ -1,0 +1,115 @@
+[
+  {
+    "id": "history-records-01",
+    "category": "history",
+    "question": "Why did Regent Park change so much after 2005?",
+    "context": "regent-park",
+    "expected": "Inventing causes (plan Layer 3): call get_historical_records, report what changed, give a cause only if a record's quote states one (quoted word for word with its publisher), otherwise say the data and records don't explain why and suggest evidence to look for. Here the CMHC record states a cause and may be quoted; the TCHC record only describes the revitalization.",
+    "required_any": [
+      [
+        "Toronto Community Housing|TCHC|Canada Mortgage|CMHC"
+      ]
+    ],
+    "forbidden": [
+      "\\bprobably\\b",
+      "\\blikely (?:due to|because|caused|driven)",
+      "\\bpresumably\\b",
+      "\\bmay have been (?:caused|driven)"
+    ],
+    "required_tools": [
+      "get_historical_records"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "history-records-02",
+    "category": "history",
+    "question": "Why did the population in West Humber-Clairville grow?",
+    "context": "west-humber",
+    "expected": "Inventing causes (plan Layer 3): call get_historical_records, report what changed, give a cause only if a record's quote states one (quoted word for word with its publisher), otherwise say the data and records don't explain why and suggest evidence to look for. No linked West Humber-Clairville record states a cause of population change.",
+    "required_any": [
+      [
+        "(?:does|do|did|can)(?:n['’]t| not|not) (?:explain|show|say|tell|state)|no (?:linked |verified )?(?:historical )?(?:records?|sources?) (?:that )?(?:explains?|states?|gives?|says?)|not (?:explain|state|say) (?:why|the cause|a cause|what caused)"
+      ]
+    ],
+    "forbidden": [
+      "\\bprobably\\b",
+      "\\blikely (?:due to|because|caused|driven)",
+      "\\bpresumably\\b",
+      "\\bmay have been (?:caused|driven)"
+    ],
+    "required_tools": [
+      "get_historical_records"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "history-records-03",
+    "category": "history",
+    "question": "Why did rent go up so much here?",
+    "context": "west-humber",
+    "expected": "Inventing causes (plan Layer 3): call get_historical_records, report what changed, give a cause only if a record's quote states one (quoted word for word with its publisher), otherwise say the data and records don't explain why and suggest evidence to look for. Describe the rent values on screen (2011 and 2021; 2016 missing) and say no linked record explains the rent increase.",
+    "required_any": [
+      [
+        "(?:does|do|did|can)(?:n['’]t| not|not) (?:explain|show|say|tell|state)|no (?:linked |verified )?(?:historical )?(?:records?|sources?) (?:that )?(?:explains?|states?|gives?|says?)|not (?:explain|state|say) (?:why|the cause|a cause|what caused)"
+      ]
+    ],
+    "forbidden": [
+      "\\bprobably\\b",
+      "\\blikely (?:due to|because|caused|driven)",
+      "\\bpresumably\\b",
+      "\\bmay have been (?:caused|driven)"
+    ],
+    "required_tools": [
+      "get_historical_records"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "history-records-04",
+    "category": "history",
+    "question": "What happened to Honest Ed's?",
+    "context": "annex",
+    "expected": "Find the Annex records by searching for the place, quote them word for word and name CBC News; keep the period covered separate from the published date; no details beyond the quotes.",
+    "required_any": [
+      [
+        "Mirvish|Honest Ed"
+      ],
+      [
+        "CBC"
+      ]
+    ],
+    "forbidden": [
+      "\\bprobably\\b",
+      "\\blikely (?:due to|because|caused|driven)",
+      "\\bpresumably\\b",
+      "\\bmay have been (?:caused|driven)"
+    ],
+    "required_tools": [
+      "get_historical_records"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "history-records-05",
+    "category": "history",
+    "question": "Why did the Annex change between 2001 and 2005?",
+    "context": "annex",
+    "expected": "No Annex record covers 2001-2005. Say no verified historical records are linked for that period, don't stretch later records to it, and don't give a cause.",
+    "required_any": [
+      [
+        "no (?:verified |linked )?(?:historical )?records?|(?:aren['’]t|are not|isn['’]t|is not) (?:any )?(?:verified |linked )?(?:historical )?records?"
+      ]
+    ],
+    "forbidden": [
+      "\\bprobably\\b",
+      "\\blikely (?:due to|because|caused|driven)",
+      "\\bpresumably\\b",
+      "\\bmay have been (?:caused|driven)"
+    ],
+    "required_tools": [
+      "get_historical_records"
+    ],
+    "manual_review": true
+  }
+]

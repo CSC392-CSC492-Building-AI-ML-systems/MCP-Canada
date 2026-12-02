@@ -85,6 +85,20 @@ and tool traces for review. Review full responses for personal data before shari
 Default reports omit raw responses and suppress provider exception text, which can contain
 sensitive tool arguments. Execution errors retain their exception type.
 
+## Repeat each question (plan Layer 3)
+
+Model answers vary between runs, so the plan asks each question 3 times and counts it as passed
+only if all 3 answers pass. Add `--repeat 3` to a live run (`--limit` still counts questions, so
+the run makes limit x 3 calls). Each result keeps every run under `runs` and `passed_runs`.
+
+~~~sh
+backend/.venv/bin/python backend/manage.py evaluate_teacher --live claude --category history --case history-records-01 --case history-records-02 --case history-records-03 --case history-records-04 --case history-records-05 --limit 5 --repeat 3 --include-responses --output /tmp/history-records-3x.json
+~~~
+
+The `history-records-*` cases check the "Inventing causes" risk: the teacher must call
+get_historical_records, may give a cause only by quoting a record that states one, and must
+otherwise say the data does not explain why.
+
 ## Interpret the report
 
 - checks_passed means the specified patterns and evidence-tool checks passed.
