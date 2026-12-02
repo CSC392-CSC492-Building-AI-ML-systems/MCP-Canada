@@ -33,6 +33,7 @@ import time
 from datetime import timedelta
 from decimal import Decimal
 
+from . import historical_records
 from .mcp_canada import MCPCanadaError, get_client
 from .mcp_canada_cache import fetch_from_mcp_canada
 
@@ -80,6 +81,15 @@ Rules for explanations and scope:
   explain why. Give a cause only if a tool result states one, and name that source. Never
   say "probably because" or "likely due to", and never fill in a reason from general
   knowledge.
+- For why or what-happened questions about a neighbourhood, call get_historical_records
+  (for a place or event that is not a neighbourhood, such as a store or a building, pass
+  its name as query). Quote its quotes word for word in quotation marks and name the
+  publisher and its published date ("date not shown" if it has none). period_covered is
+  what the record is about, not when it was published. A
+  record says only what its quotes say: never add to it, never stretch it to other years
+  or places, and mention its area_note. If states_cause is false, it describes what
+  happened, not why. If it returns no records, say no verified historical records are
+  linked for that place.
 - Every such answer must end by suggesting what evidence could answer the question, in
   one sentence (for example "Data on new housing built or on changes in transit could
   help explain this."). Never leave this out.
@@ -257,6 +267,26 @@ class TeacherTools:
                 "required": ["geography_id", "indicator_id", "source_id"],
             },
         },
+        {
+            "name": "get_historical_records",
+            "description": "Hand-checked records about what happened in a Toronto neighbourhood from 2000 "
+                           "on (redevelopment, City designations, gentrification), each with quotes copied "
+                           "word for word from a named source, its publisher, year and link. Use for why or "
+                           "what-happened questions. Returns a note when no record is linked.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "neighbourhood": {"type": "string",
+                                      "description": "Geography id from the screen (e.g. toronto-158-72), "
+                                                     "neighbourhood number, or exact name"},
+                    "query": {"type": "string",
+                              "description": "Words to search the records for, for a place or event that is "
+                                             "not a neighbourhood (e.g. \"Honest Ed's\", \"Mirvish Village\")"},
+                    "start_year": {"type": "integer", "description": "Optional first year asked about"},
+                    "end_year": {"type": "integer", "description": "Optional last year asked about"},
+                },
+            },
+        },
     ]
 
     def run(self, name: str, args: dict) -> str:
@@ -287,6 +317,8 @@ class TeacherTools:
             if name == "get_app_observations":
                 return self._app_observations(**{k: str(args.get(k, "")) for k in
                                                  ("geography_id", "indicator_id", "source_id")})
+            if name == "get_historical_records":
+                return self._historical_records(args)
             return _clip({"error": f"Unknown tool {name}"})
         except MCPCanadaError as exc:
             return _clip({"error": f"MCP-Canada is unavailable: {exc}"})
@@ -366,6 +398,37 @@ class TeacherTools:
         if source not in self.sources:
             self.sources.append(source)
         return _clip({"source": source, "observations": rows})
+
+    def _historical_records(self, args):
+        def year(key):
+            value = args.get(key)
+            return int(value) if value not in (None, "") else None
+
+        try:
+            start_year, end_year = year("start_year"), year("end_year")
+        except (TypeError, ValueError):
+            return _clip({"error": "start_year and end_year must be whole years, like 2006."})
+        records = []
+        for geography_id in historical_records.resolve(str(args.get("neighbourhood") or "")):
+            for record in historical_records.records_for(geography_id, start_year, end_year):
+                if record not in records:
+                    records.append(record)
+        matched = set(historical_records.search(str(args.get("query") or "")))
+        for record in historical_records.load_records():
+            if record["id"] in matched and record not in records:
+                records.append(record)
+        if not records:
+            return _clip({"note": "No verified historical records linked for this place and period."})
+        for record in records:
+            source = {"tool": "historical_records", "api": f"{record['publisher']}: {record['title']}",
+                      "url": record["url"]}
+            if source not in self.sources:
+                self.sources.append(source)
+        keep = ("neighbourhood", "topic", "quotes", "states_cause", "area_note", "publisher", "title", "url")
+        return _clip({"records": [{**{k: r.get(k) for k in keep},
+                                   "period_covered": f"{r['start_year']}-{r['end_year'] or 'present'}",
+                                   "published": r.get("published") or "date not shown on the source"}
+                                  for r in records]})
 
 
 def chat_turns(question: str, tools: TeacherTools, history: list[dict] = ()) -> list[tuple[str, str]]:
