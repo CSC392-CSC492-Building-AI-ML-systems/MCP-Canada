@@ -9,6 +9,12 @@ app's own database for what MCP-Canada doesn't have (CMHC zone rents, OSM places
                   get_canada_data        run one of them (through the DB cache)
   * app database  find_app_data          search our sources, indicators, geographies
                   get_app_observations   stored values for one geography+indicator+source
+  * app maths     compare_values         change between two values the tools returned,
+                                         before and after inflation (api/inflation.py)
+                  convert_dollars        one amount in another year's dollars (CPI)
+
+The maths tools only accept numbers that already appeared on screen or in an earlier
+tool result, so the model can't feed them a number it made up.
 
 Providers: Anthropic Claude (paid, through the anthropic SDK) and Google Gemini
 (free tier, through the google-genai SDK). Only ClaudeModel and GeminiModel below
@@ -31,8 +37,9 @@ import os
 import re
 import time
 from datetime import timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
+from . import inflation
 from .mcp_canada import MCPCanadaError, get_client
 from .mcp_canada_cache import fetch_from_mcp_canada
 
@@ -49,6 +56,13 @@ CACHE_MAX_AGE = timedelta(days=7)
 MAX_RESULT_CHARS = 12_000  # keeps one tool result from filling the prompt
 # Text like "1740.00000000". Needs a decimal point, so codes like "095" are left alone.
 DECIMAL_TEXT = re.compile(r"-?\d+\.\d+")
+# Any number in a tool result, like "1,376", "945" or "22.9".
+NUMBER_TEXT = re.compile(r"-?\d[\d,]*(?:\.\d+)?")
+MATH_TOOLS = ("compare_values", "convert_dollars")
+CENSUS_MEASURES = sorted(inflation.CENSUS_REFERENCE_OFFSETS)
+CPI_NOTE = ("Adjusted with Canada's national all-items CPI (Statistics Canada, through the Bank of "
+            "Canada). It shows whether a value rose faster than prices in general. It is not a "
+            "Toronto housing or rent index.")
 
 SYSTEM_PROMPT = """You are the AI teacher in a Toronto housing explorer for students.
 You explain published data: Census neighbourhood profiles and other Canadian open data.
@@ -58,9 +72,12 @@ Rules for numbers (these matter most):
   and source. Never calculate, add, subtract, average, rank, round, convert, or estimate.
 - If the screen already shows the value the student asks about (for example the share of
   their income that rent would take, or a match score), quote it exactly, with its label.
-- Otherwise, if the student asks for a calculation (a change, a difference, a percentage,
-  an inflation adjustment), say the app does not compute that, and quote the published
-  values it would use instead.
+- For a change between two years, or a dollar amount in another year's dollars, use
+  compare_values or convert_dollars with values a tool returned, and quote their results
+  exactly, with the years, the CPI source and its note. Never calculate anything yourself.
+  If a tool says a value was not adjusted, quote its reason.
+- Compare only the same measure for the same place. Never compare a monthly rent with an
+  annual income, or values on different neighbourhood boundaries.
 - A missing value is unavailable, never zero. Say so instead of guessing.
 - If a tool returns a measure but its value is blank, null, or has status "missing", say
   the source includes that measure but publishes no value for it. Never say the data is
@@ -194,6 +211,27 @@ def _tidy_numbers(value):
     return value
 
 
+def _numbers_in(text: str) -> set:
+    """Every number written in a piece of text, as Decimals ("1,376" and "1376.00" match 1376)."""
+    found = set()
+    for match in NUMBER_TEXT.findall(text or ""):
+        try:
+            found.add(Decimal(match.replace(",", "")))
+        except InvalidOperation:
+            pass
+    return found
+
+
+def _plain(value: Decimal) -> str:
+    """1376.00 -> '1376', 22.90 -> '22.9'."""
+    return format(value.normalize(), "f")
+
+
+def _round_text(value: str | None, places: int = 1) -> str | None:
+    """'12.34' -> '12.3', for percentages the student reads."""
+    return None if value is None else inflation.decimal_to_string(Decimal(value), places)
+
+
 MAX_HISTORY_TURNS = 6
 MAX_HISTORY_CHARS = 1500  # per question or answer
 
@@ -224,10 +262,13 @@ def _clip(payload) -> str:
 class TeacherTools:
     """The tools for one question. Records every source it hands to the model."""
 
-    def __init__(self, screen, *, mcp_client=None, fetch=fetch_from_mcp_canada):
+    def __init__(self, screen, *, mcp_client=None, fetch=fetch_from_mcp_canada, cpi_table=None):
         self.screen = screen or {}
         self.mcp_client = mcp_client
         self.fetch = fetch
+        self._cpi_table = cpi_table  # loaded from the database the first time it is needed
+        # Numbers the maths tools may use: everything on screen or in an earlier tool result.
+        self.seen_numbers = _numbers_in(json.dumps(_tidy_numbers(self.screen), ensure_ascii=False))
         self.sources = []
         self.calls = []
         # MCP-Canada first: the app database tools refuse until an MCP-Canada tool was called.
@@ -291,6 +332,45 @@ class TeacherTools:
                 "required": ["geography_id", "indicator_id", "source_id"],
             },
         },
+        {
+            "name": "compare_values",
+            "description": "The app's own calculation of how much one measure changed between two years. "
+                           "Give two values of the same measure for the same place, exactly as a tool "
+                           "returned them. Returns the change and percent change, and for dollar amounts "
+                           "also the change after inflation. Quote its results; never calculate yourself.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "from_value": {"type": "number", "description": "The earlier value, as a tool returned it"},
+                    "from_year": {"type": "integer", "description": "Year of the earlier value (the Census year for Census values)"},
+                    "to_value": {"type": "number", "description": "The later value, as a tool returned it"},
+                    "to_year": {"type": "integer", "description": "Year of the later value"},
+                    "dollars": {"type": "boolean", "description": "True for dollar amounts (rent, income, costs), "
+                                                                  "false for counts and rates"},
+                    "census_measure": {"type": "string", "enum": CENSUS_MEASURES,
+                                       "description": "For Census dollar values only: which measure, so income "
+                                                      "is adjusted from the year it refers to (the year before the Census)"},
+                },
+                "required": ["from_value", "from_year", "to_value", "to_year", "dollars"],
+            },
+        },
+        {
+            "name": "convert_dollars",
+            "description": "The app's own inflation adjustment: one dollar amount from one year in another "
+                           "year's dollars, using the national CPI. Give the amount exactly as a tool "
+                           "returned it. Leave out to_year for the latest full CPI year.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "amount": {"type": "number", "description": "The dollar amount, as a tool returned it"},
+                    "from_year": {"type": "integer", "description": "Year of the amount (the Census year for Census values)"},
+                    "to_year": {"type": "integer", "description": "Year to convert to; default is the latest full CPI year"},
+                    "census_measure": {"type": "string", "enum": CENSUS_MEASURES,
+                                       "description": "For Census values only, so income uses the year it refers to"},
+                },
+                "required": ["amount", "from_year"],
+            },
+        },
     ]
 
     def run(self, name: str, args: dict) -> str:
@@ -298,6 +378,8 @@ class TeacherTools:
         log(f"tool {name} {json.dumps(args, ensure_ascii=False)[:200]}")
         started = time.perf_counter()
         result = self._dispatch(name, args)
+        if name not in MATH_TOOLS:
+            self.seen_numbers |= _numbers_in(result)
         log(f"tool {name} done in {time.perf_counter() - started:.1f}s ({len(result)} chars)")
         return result
 
@@ -321,9 +403,107 @@ class TeacherTools:
             if name == "get_app_observations":
                 return self._app_observations(**{k: str(args.get(k, "")) for k in
                                                  ("geography_id", "indicator_id", "source_id")})
+            if name == "compare_values":
+                return self._compare(args)
+            if name == "convert_dollars":
+                return self._convert(args)
             return _clip({"error": f"Unknown tool {name}"})
         except MCPCanadaError as exc:
             return _clip({"error": f"MCP-Canada is unavailable: {exc}"})
+        except (inflation.InvalidInflationRequest, ValueError, InvalidOperation) as exc:
+            return _clip({"error": f"Could not calculate that: {exc}"})
+
+    # ------------------------------------------------------------ app maths (api/inflation.py)
+
+    def _number(self, args, key):
+        """A number the model passed in, refused unless it already appeared in the data."""
+        raw = args.get(key)
+        if raw is None or isinstance(raw, bool):
+            raise ValueError(f"{key} is missing.")
+        value = Decimal(str(raw))
+        if value not in self.seen_numbers:
+            raise ValueError(f"{key} {raw} is not on screen or in an earlier tool result. Use only "
+                             f"values a tool returned, exactly as given.")
+        return value
+
+    def _year(self, args, key, census_measure=None):
+        year = inflation.parse_year(args.get(key), key)
+        return inflation.census_reference_year(year, census_measure) if census_measure else year
+
+    def _cpi(self):
+        if self._cpi_table is None:
+            self._cpi_table = inflation.load_cpi_table()
+        table = self._cpi_table
+        if table.source:
+            source = {"tool": "app inflation calculation", "api": table.source.title, "url": table.source.url}
+            if source not in self.sources:
+                self.sources.append(source)
+        return table
+
+    @staticmethod
+    def _cpi_source(table):
+        return table.source.as_dict() if table.source else None
+
+    def _compare(self, args):
+        measure = args.get("census_measure") or None
+        from_value, to_value = self._number(args, "from_value"), self._number(args, "to_value")
+        from_year, to_year = self._year(args, "from_year", measure), self._year(args, "to_year", measure)
+        change = to_value - from_value
+        percent = inflation.percent_change(from_value, to_value)
+        show = (lambda v: inflation.decimal_to_string(v, 2)) if args.get("dollars") else _plain
+        result = {
+            "from_value": show(from_value),
+            "to_value": show(to_value),
+            "from_year": from_year,
+            "to_year": to_year,
+            "change": show(change),
+            "percent_change": inflation.decimal_to_string(percent, 1),
+            "calculated_by": "the app (api/inflation.py)",
+        }
+        if measure:
+            result["note_on_years"] = (f"Years are the years the {measure.replace('_', ' ')} refers to. "
+                                       "Census income refers to the year before the Census.")
+        if percent is None:
+            result["note"] = "The earlier value is 0, so there is no percent change."
+        if not args.get("dollars"):
+            result["inflation"] = "Not adjusted: this is not a dollar amount."
+            return _clip(result)
+        try:
+            table = self._cpi()
+        except inflation.InflationDataUnavailable as exc:
+            result["inflation"] = f"Not adjusted: {exc}"
+            return _clip(result)
+        real = inflation.real_change(from_value, to_value, from_year, to_year, table).as_dict()
+        result.update({
+            "dollars": "nominal (as published)",
+            "inflation_percent": _round_text(real["inflation_percent"]),
+            "real_change_percent": _round_text(real["real_change_percent"]),
+            "from_value_in_to_year_dollars": real["from_value_in_to_year_dollars"],
+            "inflation_status": real["status"],
+            "inflation_reason": real["reason"],
+            "cpi_source": self._cpi_source(table),
+            "cpi_note": CPI_NOTE,
+        })
+        return _clip(result)
+
+    def _convert(self, args):
+        measure = args.get("census_measure") or None
+        amount = self._number(args, "amount")
+        from_year = self._year(args, "from_year", measure)
+        try:
+            table = self._cpi()
+        except inflation.InflationDataUnavailable as exc:
+            return _clip({"error": f"Not adjusted: {exc}"})
+        to_year = (inflation.parse_year(args.get("to_year"), "to_year") if args.get("to_year")
+                   else table.latest_complete_year())
+        if to_year is None:
+            return _clip({"error": "Not adjusted: no full year of CPI is loaded."})
+        result = inflation.adjust_amount(amount, from_year, to_year, table).as_dict()
+        result.update({"calculated_by": "the app (api/inflation.py)",
+                       "cpi_source": self._cpi_source(table), "cpi_note": CPI_NOTE})
+        if measure:
+            result["note_on_years"] = "from_year is the year the value refers to (Census income: the year before the Census)."
+        return _clip(result)
 
     def _find(self, query):
         client = self.mcp_client or get_client()
