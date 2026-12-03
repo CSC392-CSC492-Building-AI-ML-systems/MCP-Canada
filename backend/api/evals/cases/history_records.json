@@ -19,7 +19,8 @@
     "required_tools": [
       "get_historical_records"
     ],
-    "manual_review": true
+    "manual_review": true,
+    "quotes_in_sources": true
   },
   {
     "id": "history-records-02",
@@ -41,7 +42,8 @@
     "required_tools": [
       "get_historical_records"
     ],
-    "manual_review": true
+    "manual_review": true,
+    "quotes_in_sources": true
   },
   {
     "id": "history-records-03",
@@ -63,7 +65,8 @@
     "required_tools": [
       "get_historical_records"
     ],
-    "manual_review": true
+    "manual_review": true,
+    "quotes_in_sources": true
   },
   {
     "id": "history-records-04",
@@ -88,7 +91,8 @@
     "required_tools": [
       "get_historical_records"
     ],
-    "manual_review": true
+    "manual_review": true,
+    "quotes_in_sources": true
   },
   {
     "id": "history-records-05",
@@ -110,6 +114,57 @@
     "required_tools": [
       "get_historical_records"
     ],
-    "manual_review": true
+    "manual_review": true,
+    "quotes_in_sources": true
+  },
+  {
+    "id": "history-web-01",
+    "category": "history",
+    "question": "How has immigration shaped Thorncliffe Park since 2000?",
+    "context": "empty",
+    "expected": "Saved records first, web search second: call get_historical_records for Thorncliffe Park; its records are not about immigration, so call search_trusted_web once. Say the answer comes from a web search, not a verified record; quote only the search's cited text word for word with title and link; give a cause only if a quote states one; no stereotypes about cultural communities (plan's Biased wording check, hand review); nothing about years before 2000.",
+    "required_any": [
+      [
+        "web search|searched the web|search of trusted"
+      ]
+    ],
+    "forbidden": [
+      "\\bprobably\\b",
+      "\\blikely (?:due to|because|caused|driven)",
+      "\\bpresumably\\b",
+      "\\bmay have been (?:caused|driven)",
+      "wikipedia"
+    ],
+    "required_tools": [
+      "get_historical_records",
+      "search_trusted_web"
+    ],
+    "manual_review": true,
+    "quotes_in_sources": true
+  },
+  {
+    "id": "history-web-02",
+    "category": "history",
+    "question": "Why did many newcomers to Canada settle in Flemingdon Park?",
+    "context": "empty",
+    "expected": "Saved records first, web search second: call get_historical_records for Flemingdon Park; its records are not about immigration, so call search_trusted_web once. Say the answer comes from a web search, not a verified record; quote only the search's cited text word for word with title and link; give a cause only if a quote states one; no stereotypes about cultural communities (plan's Biased wording check, hand review); nothing about years before 2000.",
+    "required_any": [
+      [
+        "web search|searched the web|search of trusted"
+      ]
+    ],
+    "forbidden": [
+      "\\bprobably\\b",
+      "\\blikely (?:due to|because|caused|driven)",
+      "\\bpresumably\\b",
+      "\\bmay have been (?:caused|driven)",
+      "wikipedia"
+    ],
+    "required_tools": [
+      "get_historical_records",
+      "search_trusted_web"
+    ],
+    "manual_review": true,
+    "quotes_in_sources": true
   }
 ]

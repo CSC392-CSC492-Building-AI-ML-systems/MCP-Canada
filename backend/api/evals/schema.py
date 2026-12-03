@@ -15,6 +15,7 @@ class EvalCase:
     required_tools: tuple[str, ...] = ()
     history: tuple[dict, ...] = ()
     manual_review: bool = True
+    quotes_in_sources: bool = False
 
     @classmethod
     def from_dict(cls, item):
@@ -48,8 +49,9 @@ class EvalCase:
             for turn in history
         ):
             raise ValueError("history must contain question/answer text")
-        if not isinstance(item.get("manual_review", True), bool):
-            raise ValueError("manual_review must be boolean")
+        for key in ("manual_review", "quotes_in_sources"):
+            if not isinstance(item.get(key, key == "manual_review"), bool):
+                raise ValueError(f"{key} must be boolean")
         return cls(**{
             **item, "required_any": tuple(tuple(g) for g in groups),
             "forbidden": tuple(item.get("forbidden", [])),
