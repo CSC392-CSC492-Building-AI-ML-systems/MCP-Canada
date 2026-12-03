@@ -19,6 +19,8 @@ class Command(BaseCommand):
         mode.add_argument("--live", choices=["configured", "claude", "gemini"])
         mode.add_argument("--responses", type=Path, help="Replay JSON object keyed by case id")
         parser.add_argument("--limit", type=int, help="Maximum cases; required for live calls")
+        parser.add_argument("--repeat", type=int, default=1,
+                            help="Ask each question N times; it passes only if all N answers pass (live only)")
         parser.add_argument("--output", type=Path)
         parser.add_argument("--include-responses", action="store_true", help="Save full answers/traces locally; review for private data before sharing")
 
@@ -37,6 +39,10 @@ class Command(BaseCommand):
                                           "expected": c.expected, "manual_review": c.manual_review}
                                          for c in cases], indent=2, ensure_ascii=False))
             return
+        if options["repeat"] < 1:
+            raise CommandError("--repeat must be at least 1")
+        if options["repeat"] > 1 and not options["live"]:
+            raise CommandError("--repeat needs --live; replay gives the same answer every time")
         if options["live"] and limit is None:
             raise CommandError("Set --limit explicitly for live calls to bound provider usage")
         if not options["output"]:
@@ -52,7 +58,7 @@ class Command(BaseCommand):
             except (ValueError, OSError) as error:
                 raise CommandError(str(error)) from error
         report = run_cases(cases, provider=options["live"] or "replay", responses=responses,
-                           include_responses=options["include_responses"])
+                           include_responses=options["include_responses"], repeat=options["repeat"])
         options["output"].parent.mkdir(parents=True, exist_ok=True)
         with options["output"].open("x", encoding="utf-8") as out:
             json.dump(report, out, indent=2, ensure_ascii=False)

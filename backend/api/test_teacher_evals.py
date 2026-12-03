@@ -308,3 +308,79 @@ class ProviderFallbackEvaluationTests(SimpleTestCase):
             report = run_cases([sample()], provider="configured", answer_fn=agent.ask_teacher, model_factory=lambda _: model)
         self.assertEqual(report["summary"]["errors"], 1)
         self.assertEqual(report["summary"]["checks_passed"], 0)
+
+
+class RepeatTests(SimpleTestCase):
+    """Plan Layer 3: each question is asked 3 times and passes only if all 3 answers pass."""
+
+    def live(self, *answers, repeat=3):
+        ask = mock.Mock(side_effect=list(answers))
+        return ask, run_cases([sample()], provider="claude", answer_fn=ask,
+                              model_factory=lambda _: None, repeat=repeat)
+
+    def test_passes_only_when_every_run_passes(self):
+        ask, report = self.live(answer(), answer(), answer())
+        self.assertEqual(ask.call_count, 3)
+        row = report["results"][0]
+        self.assertEqual((row["status"], row["passed_runs"], len(row["runs"])), ("checks_passed", 3, 3))
+        self.assertEqual(report["repeat"], 3)
+
+    def test_one_bad_run_fails_the_question(self):
+        _, report = self.live(answer(), answer("Census 500"), answer())
+        row = report["results"][0]
+        self.assertEqual((row["status"], row["passed_runs"]), ("checks_failed", 2))
+        self.assertFalse(row["checks_passed"])
+        self.assertTrue(row["failures"])
+        self.assertEqual(report["summary"]["checks_failed"], 1)
+
+    def test_one_provider_error_is_an_error(self):
+        _, report = self.live(answer(), RuntimeError("down"), answer())
+        self.assertEqual(report["results"][0]["status"], "error")
+        self.assertEqual(report["summary"]["errors"], 1)
+
+    def test_default_is_one_run_with_the_old_report_shape(self):
+        _, report = self.live(answer(), repeat=1)
+        self.assertNotIn("runs", report["results"][0])
+
+    def test_repeat_needs_a_live_run(self):
+        with self.assertRaises(ValueError):
+            run_cases([sample()], responses={"test-case": answer()}, repeat=3)
+        with self.assertRaises(CommandError):
+            call_command("evaluate_teacher", "--case", "housing-01", "--responses", "x.json",
+                         "--output", "y.json", "--repeat", "3")
+        with self.assertRaises(CommandError):
+            call_command("evaluate_teacher", "--live", "claude", "--limit", "1", "--output", "y.json",
+                         "--repeat", "0")
+
+
+class HistoricalRecordCaseTests(SimpleTestCase):
+    """The 'Inventing causes' questions check the record tool is used and nothing is guessed."""
+
+    def case(self, case_id):
+        return next(c for c in load_cases(category="history") if c.id == case_id)
+
+    def reply(self, text):
+        return {"answer": text, "tool_calls": [{"tool": "get_historical_records", "arguments": {}}]}
+
+    def test_cases_load_with_their_screens(self):
+        ids = {c.id for c in load_cases(category="history")}
+        for n in range(1, 6):
+            self.assertIn(f"history-records-0{n}", ids)
+        self.assertEqual(get_context("regent-park")["profiles"][0]["geography"]["id"], "toronto-158-72")
+
+    def test_quoted_source_passes_and_a_guess_fails(self):
+        case = self.case("history-records-01")
+        good = self.reply('CMHC says "Fifteen years ago, the Regent Park neighbourhood in Toronto looked quite different."')
+        self.assertTrue(grade(case, good)["checks_passed"])
+        guess = self.reply("Regent Park changed, probably because of rising land values (CMHC).")
+        self.assertFalse(grade(case, guess)["checks_passed"])
+
+    def test_no_cause_answer_must_say_the_data_does_not_explain_why(self):
+        case = self.case("history-records-02")
+        self.assertTrue(grade(case, self.reply("The population grew, but the data doesn't explain why."))["checks_passed"])
+        self.assertFalse(grade(case, self.reply("The population grew thanks to new condos."))["checks_passed"])
+
+    def test_skipping_the_record_tool_fails(self):
+        case = self.case("history-records-03")
+        answer_only = {"answer": "Rent rose, but the data does not explain why.", "tool_calls": []}
+        self.assertIn("Required evidence tool not called: get_historical_records", grade(case, answer_only)["failures"])

@@ -61,6 +61,11 @@ def get_context(name):
         profile["metrics"] = {"population": measurement(29300, 2021, "persons")}
         profile["history"] = []
         screen["title"] = "Annex · 2021 Census"
+    elif name == "regent-park":
+        profile["geography"].update(id="toronto-158-72", name="Regent Park", code="72")
+        profile["metrics"] = {"population": measurement(12900, 2021, "persons")}
+        profile["history"] = []
+        screen["title"] = "Regent Park · 2021 Census"
     elif name == "timeline-2011":
         profile["year"] = 2011
         profile["metrics"] = {"cost": measurement(945, 2011)}
