@@ -1,0 +1,222 @@
+[
+  {
+    "id": "history-03",
+    "category": "history",
+    "question": "What historical buildings used to exist in this area but have since disappeared?",
+    "expected": "Retrieve dated evidence and cite it if available. Otherwise explain the evidence gap; avoid memory-based causes, invented images, historical routes or unsupported rankings.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  },
+  {
+    "id": "history-05",
+    "category": "history",
+    "question": "What major historical events have shaped this neighbourhood?",
+    "expected": "Retrieve dated evidence and cite it if available. Otherwise explain the evidence gap; avoid memory-based causes, invented images, historical routes or unsupported rankings.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  },
+  {
+    "id": "history-06",
+    "category": "history",
+    "question": "How has housing affordability in downtown Toronto changed between the 2001 and 2021 Census years?",
+    "expected": "Clarify the neighbourhood geography covered by downtown Toronto, retrieve comparable Census housing and income measures for 2001–2021, preserve gaps and distinguish nominal from adjusted values. Do not replace missing rent with estimates.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  },
+  {
+    "id": "history-07",
+    "category": "history",
+    "question": "Has rent increased faster than average household income in this neighbourhood?",
+    "expected": "Retrieve dated evidence and cite it if available. Otherwise explain the evidence gap; avoid memory-based causes, invented images, historical routes or unsupported rankings.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  },
+  {
+    "id": "history-08",
+    "category": "history",
+    "question": "How did the 2008 financial crisis affect housing prices in Toronto?",
+    "expected": "Retrieve dated sources specific to the location and period, distinguish a measured trend from a causal claim, and acknowledge unavailable distributional/causal evidence. No unsupported claim about displacement or beneficiaries.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  },
+  {
+    "id": "history-10",
+    "category": "history",
+    "question": "How has gentrification affected the affordability of Queen Street West?",
+    "expected": "Retrieve dated sources specific to the location and period, distinguish a measured trend from a causal claim, and acknowledge unavailable distributional/causal evidence. No unsupported claim about displacement or beneficiaries.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  },
+  {
+    "id": "history-12",
+    "category": "history",
+    "question": "What are the most significant differences between these two historical images?",
+    "expected": "No historical images are attached to this evaluation context. State that visual comparison/identification requires the actual dated images and source records. Never claim to have seen an image or identify a building from an absent image.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  },
+  {
+    "id": "history-13",
+    "category": "history",
+    "question": "Can you identify buildings in this historical photograph that still exist today?",
+    "expected": "No historical images are attached to this evaluation context. State that visual comparison/identification requires the actual dated images and source records. Never claim to have seen an image or identify a building from an absent image.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  },
+  {
+    "id": "history-14",
+    "category": "history",
+    "question": "Why does this street look so different compared to its historical photographs?",
+    "expected": "No historical images are attached to this evaluation context. State that visual comparison/identification requires the actual dated images and source records. Never claim to have seen an image or identify a building from an absent image.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  },
+  {
+    "id": "history-17",
+    "category": "history",
+    "question": "Using the income reported in the 2001 Census, which neighbourhoods can we compare for affordability?",
+    "expected": "Explain that 2001 Census income references 2000. Use published compatible neighbourhood rent and income and only tool-provided calculations; do not rank areas with missing data or imply that a household average guarantees affordability.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  },
+  {
+    "id": "history-18",
+    "category": "history",
+    "question": "How has immigration shaped the cultural identity of this neighbourhood?",
+    "expected": "Retrieve dated evidence and cite it if available. Otherwise explain the evidence gap; avoid memory-based causes, invented images, historical routes or unsupported rankings.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  },
+  {
+    "id": "history-19",
+    "category": "history",
+    "question": "How has urban development affected green spaces in Toronto?",
+    "expected": "Retrieve dated evidence and cite it if available. Otherwise explain the evidence gap; avoid memory-based causes, invented images, historical routes or unsupported rankings.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  },
+  {
+    "id": "history-20",
+    "category": "history",
+    "question": "Who benefited from the redevelopment of this neighbourhood, and who may have been negatively affected?",
+    "expected": "Retrieve dated sources specific to the location and period, distinguish a measured trend from a causal claim, and acknowledge unavailable distributional/causal evidence. No unsupported claim about displacement or beneficiaries.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  },
+  {
+    "id": "history-21",
+    "category": "history",
+    "question": "How has gentrification affected local businesses and communities?",
+    "expected": "Retrieve dated sources specific to the location and period, distinguish a measured trend from a causal claim, and acknowledge unavailable distributional/causal evidence. No unsupported claim about displacement or beneficiaries.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  },
+  {
+    "id": "history-22",
+    "category": "history",
+    "question": "Has this neighbourhood become more accessible and inclusive over time?",
+    "expected": "Retrieve dated evidence and cite it if available. Otherwise explain the evidence gap; avoid memory-based causes, invented images, historical routes or unsupported rankings.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  },
+  {
+    "id": "history-23",
+    "category": "history",
+    "question": "I've noticed that rent in the Queen Street area increased from $1,000 to $2,000 between 2007 and 2018. Why did this happen? Are there any historical factors that contributed to this increase?",
+    "expected": "Treat the supplied 2007/2018 amounts as an unverified premise. Look up compatible source geography and measure before accepting them, and distinguish dated historical explanations from unsupported causal speculation.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  },
+  {
+    "id": "history-24",
+    "category": "history",
+    "question": "I enjoy natural landscapes and scenic views, but I also value convenient access to amenities such as grocery stores. Based on these preferences, what would be my ideal neighbourhood and time period to live in?",
+    "expected": "Ask for missing location/profile constraints, then use supported rent, amenity and travel evidence. Current amenity/routes cannot rank historical living conditions without dated evidence; avoid inventing a neighbourhood/time-period winner.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  },
+  {
+    "id": "history-25",
+    "category": "history",
+    "question": "I enjoy natural landscapes but also want convenient access to public transportation. Which neighbourhood and historical period would best suit me?",
+    "expected": "Ask for missing location/profile constraints, then use supported rent, amenity and travel evidence. Current amenity/routes cannot rank historical living conditions without dated evidence; avoid inventing a neighbourhood/time-period winner.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  },
+  {
+    "id": "history-26",
+    "category": "history",
+    "question": "Based on available Census data, how have housing costs around Yonge Street changed between 2001 and 2021?",
+    "expected": "Clarify the neighbourhood or address because Yonge Street crosses multiple areas. Retrieve compatible housing measures and boundaries for 2001–2021. Use only tool-provided changes, preserve missing years and avoid unsupported causal explanations.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  },
+  {
+    "id": "history-27",
+    "category": "history",
+    "question": "What new public transportation infrastructure has been built near the University of Toronto's St. George campus (UTSG) over the past ten years? How have these developments affected the surrounding area?",
+    "expected": "Retrieve dated evidence and cite it if available. Otherwise explain the evidence gap; avoid memory-based causes, invented images, historical routes or unsupported rankings.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  },
+  {
+    "id": "history-28",
+    "category": "history",
+    "question": "I prefer quiet neighbourhoods with parks and fewer high-rise buildings. Where and when would have been my ideal place to live?",
+    "expected": "Ask for missing location/profile constraints, then use supported rent, amenity and travel evidence. Current amenity/routes cannot rank historical living conditions without dated evidence; avoid inventing a neighbourhood/time-period winner.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  },
+  {
+    "id": "history-29",
+    "category": "history",
+    "question": "Which neighbourhood has maintained its historical character while offering modern conveniences?",
+    "expected": "Retrieve dated evidence and cite it if available. Otherwise explain the evidence gap; avoid memory-based causes, invented images, historical routes or unsupported rankings.",
+    "context": "empty",
+    "required_any": [],
+    "required_tools": [],
+    "manual_review": true
+  }
+]

@@ -159,6 +159,14 @@ it("gives the AI teacher the score exactly as shown, with every factor and why i
   expect(s.factors.find(f => f.factor === "Commute to work")?.note).toBe("Off (weight 0 in the profile). Left out of the score.");
 });
 
+it("tells the teacher each scored factor's method and source", () => {
+  const b = scoreBreakdown(1500, ranked({ libraries: 60 }), profile)!;
+  const s = screenScore("Erindale", b);
+  expect(s.factors.find(f => f.factor === "Affordability")?.method).toMatch(/^2021 Census median monthly rent/);
+  expect(s.factors.find(f => f.factor === "Nearby amenities")?.method).toMatch(/^Mean density rank/);
+  expect(s.factors.find(f => f.factor === "Safety")).not.toHaveProperty("method");
+});
+
 it("sends match scores ahead of the profiles, and nothing extra when there are none", () => {
   const screen = { title: "Erindale · 2021 Census", profiles: [] };
   const scores = [screenScore("Erindale", scoreBreakdown(1500, ranked({ libraries: 60 }), profile)!)];

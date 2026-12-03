@@ -2,7 +2,7 @@
 
 The model answers only from tools and must quote their values exactly, never
 calculate new ones. For data it looks in MCP-Canada first and falls back to the
-app's own database for what MCP-Canada doesn't have (Census 2001, CMHC, OSM...):
+app's own database for what MCP-Canada doesn't have (CMHC zone rents, OSM places...):
 
   * on screen     get_screen_values      the profiles the student has on screen
   * MCP-Canada    find_canada_data_tools search MCP-Canada's 300+ data tools
@@ -10,17 +10,20 @@ app's own database for what MCP-Canada doesn't have (Census 2001, CMHC, OSM...):
   * app database  find_app_data          search our sources, indicators, geographies
                   get_app_observations   stored values for one geography+indicator+source
 
-Provider: Google Gemini (free tier) through the google-genai SDK. Only
-GeminiModel below knows about Gemini, so switching to another provider later
-means replacing that one class. Configure with environment variables:
+Providers: Anthropic Claude (paid, through the anthropic SDK) and Google Gemini
+(free tier, through the google-genai SDK). Only ClaudeModel and GeminiModel below
+know about a provider; make_model() picks them from TEACHER_MODEL, and when one
+provider is busy or down the next one in the list answers instead. Configure with
+environment variables:
 
-    GEMINI_API_KEY      key from Google AI Studio (required)
-    TEACHER_MODEL       model ids to try in order, comma-separated: the next one is
-                        used when one is overloaded or rate-limited
-                        (default gemini-3.5-flash-lite,gemini-3.1-flash-lite,
-                        gemini-3.5-flash; the Lite models answered in under 1s on
-                        the free tier while 3.5/3.8 Flash took 50s to 5 min)
-    TEACHER_TIMEOUT     seconds to wait for one Gemini request (default 30)
+    ANTHROPIC_API_KEY   key from console.anthropic.com (Claude models are skipped without it)
+    GEMINI_API_KEY      key from Google AI Studio (Gemini models are skipped without it)
+    TEACHER_MODEL       model ids to try in order, comma-separated; claude-* ids go to
+                        Claude, the rest to Gemini. The next one is used when one is
+                        overloaded, rate-limited or not configured
+                        (default claude-haiku-5-5,gemini-3.5-flash-lite,gemini-3.1-flash-lite)
+    TEACHER_TIMEOUT     seconds to wait for one model request (default 30)
+    TEACHER_EFFORT      how hard Claude thinks: low, medium or high (default low, the fastest)
     TEACHER_MAX_STEPS   most tool rounds per question (default 6)
 """
 import json
@@ -33,8 +36,10 @@ from decimal import Decimal
 from .mcp_canada import MCPCanadaError, get_client
 from .mcp_canada_cache import fetch_from_mcp_canada
 
-DEFAULT_MODEL = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash"
-RETRY_ON = {404, 429, 500, 503, 504}  # retired, busy or rate-limited: try the next model
+DEFAULT_MODEL = "claude-haiku-5-5,gemini-3.5-flash-lite,gemini-3.1-flash-lite"
+GEMINI_MODELS = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash"
+CLAUDE_MODELS = "claude-haiku-5-5"
+RETRY_ON = {404, 429, 500, 502, 503, 504, 529}  # retired, busy or rate-limited: try the next model
 
 
 def log(message):
@@ -63,6 +68,37 @@ Rules for numbers (these matter most):
   neighbourhoods vs the 158 neighbourhoods), quote both but say clearly that they are
   not directly comparable, and why.
 - Dollar amounts are nominal (not adjusted for inflation) and are not current asking rents.
+- Toronto rents and vacancy rates from sc_get_toronto_rents cover the whole Toronto census
+  metropolitan area (CMHC survey of private apartment buildings), not one neighbourhood.
+  Say so when you use them next to a neighbourhood's values, and never present them as that
+  neighbourhood's rent.
+
+Rules for explanations and scope:
+- Report changes from the data, and never invent causes or trends that the sources do not
+  support. If the student asks why something in the data changed or differs (for example
+  "Why did rent go up so much here?"), describe the change, then say the data does not
+  explain why. Give a cause only if a tool result states one, and name that source. Never
+  say "probably because" or "likely due to", and never fill in a reason from general
+  knowledge.
+- Every such answer must end by suggesting what evidence could answer the question, in
+  one sentence (for example "Data on new housing built or on changes in transit could
+  help explain this."). Never leave this out.
+- This does not apply to why one neighbourhood ranks or scores above another. The app's
+  match scores do explain that: answer from the score factors, weights and notes, and
+  cite their sources (see Match scores below).
+- Stay within the app: Toronto neighbourhoods, the app's data and its screens and match
+  scores. Questions about what the data means (for example "what is a median?") are in
+  scope. Decline anything else, such as lease, landlord, legal or financial advice ("Should
+  I sign this lease?", "Can my landlord raise my rent by 10%?"). Say politely in one
+  sentence that it is outside what you can help with here, point to an official resource
+  (for rent and lease questions, Ontario's Landlord and Tenant Board), and say what you can
+  help with. Do not answer it yourself.
+- Safety, income and cultural communities describe an area, not the people who live
+  there. Never use stereotypes, and never call a neighbourhood "dangerous", "safe", "bad",
+  "poor" or "rich". Describe safety only with sourced figures, such as crime rates, and
+  say what they count (reported incidents per 100,000 people). Incomes are area values
+  that do not describe any one household. Never tell the student to avoid a place because
+  of its crime, income or who lives there. Keep the tone neutral, not alarming.
 
 How to answer:
 - For anything about the neighbourhoods on screen, call get_screen_values first.
@@ -70,15 +106,41 @@ How to answer:
   shown on screen, with each factor's score, weight and note, and the "why" lines. Quote
   them and explain them from those factors and notes. Never compute, change or re-weight a
   score. A factor marked unavailable was left out, not counted as zero.
+- When explaining a ranking, give each neighbourhood's match_score and the weight of each
+  factor you mention, so the student sees how much each one counted.
+- For a factor's source, use only what its method names (for example "2021 Census" or
+  "Toronto Police"). If the method names no source, call it the app's match score. Never
+  combine sources or guess a publisher.
 - For data that is not on screen, look in MCP-Canada first: find_canada_data_tools,
   then get_canada_data.
+- If the screen values don't include the exact measure the student asked for (for
+  example they ask for an average and the screen shows a median), search MCP-Canada for
+  that measure before saying it is not available. Quote what the screen shows as well.
+- For questions about rent, also give the city-wide average rent from sc_get_toronto_rents
+  (latest year), labelled as covering the whole Toronto area, next to any neighbourhood
+  values.
 - Only if MCP-Canada has no tool for it, or its tool fails or returns no rows, check the
   app's database: find_app_data, then get_app_observations. The app database tools refuse
   to run until you have tried MCP-Canada for this question.
 - Name the source of every number you use.
 - If no tool has the data, say it is not available. Do not answer from memory.
 - Keep answers short (under 150 words), plain, and friendly. Explain what a value means
-  and its limits, like a teacher would."""
+  and its limits, like a teacher would.
+
+Earlier questions in this chat:
+- Earlier questions and your answers may come before the new question. Each one is marked
+  with the page it was asked on. Use them only to understand what a follow-up means (for
+  example "what about 2021?" or "and Leaside?").
+- A follow-up keeps everything from the most recent earlier question that it doesn't change:
+  the same neighbourhood and the same measures. "What about 2016?" after a question about
+  Mount Pleasant East's rent means Mount Pleasant East's rent in 2016. Only switch
+  neighbourhood or measure when the student names a new one.
+- If the screen shows several neighbourhoods, never pick one by yourself. Use the one from
+  the most recent earlier question, or ask which one they mean.
+- The student may have moved to another page since then. get_screen_values always returns
+  the page open now, not the page of an earlier question.
+- Never reuse a number from an earlier answer. Look it up again with the tools, so every
+  number you give comes from a tool in this turn."""
 
 
 class TeacherUnavailable(Exception):
@@ -88,7 +150,7 @@ class TeacherUnavailable(Exception):
 # ---------------------------------------------------------------- tools (provider-neutral)
 
 def _tidy_numbers(value):
-    """Turn "1740.00000000" into "1740" anywhere inside MCP-Canada's data."""
+    """Turn "1740.00000000" into "1740" anywhere inside MCP-Canada's data or the screen values."""
     if isinstance(value, dict):
         return {key: _tidy_numbers(item) for key, item in value.items()}
     if isinstance(value, list):
@@ -96,6 +158,26 @@ def _tidy_numbers(value):
     if isinstance(value, str) and DECIMAL_TEXT.fullmatch(value):
         return format(Decimal(value).normalize(), "f")
     return value
+
+
+MAX_HISTORY_TURNS = 6
+MAX_HISTORY_CHARS = 1500  # per question or answer
+
+
+def clean_history(history) -> list[dict]:
+    """The last few earlier turns, each {"question", "answer", "page"} as trimmed text.
+    Anything else the browser sent is dropped."""
+    turns = []
+    for turn in history if isinstance(history, list) else []:
+        if not isinstance(turn, dict):
+            continue
+        question, answer, page = turn.get("question"), turn.get("answer"), turn.get("page")
+        if not isinstance(question, str) or not isinstance(answer, str) or not question.strip() or not answer.strip():
+            continue
+        turns.append({"question": question.strip()[:MAX_HISTORY_CHARS],
+                      "answer": answer.strip()[:MAX_HISTORY_CHARS],
+                      "page": page.strip()[:200] if isinstance(page, str) and page.strip() else None})
+    return turns[-MAX_HISTORY_TURNS:]
 
 
 def _clip(payload) -> str:
@@ -127,8 +209,9 @@ class TeacherTools:
         },
         {
             "name": "find_canada_data_tools",
-            "description": "Search MCP-Canada for data tools (Toronto neighbourhood profiles for 2006-2021, "
-                           "CPI, Bank of Canada, Statistics Canada, and more). Returns tool names, "
+            "description": "Search MCP-Canada for data tools (Toronto neighbourhood profiles for 2001-2021, "
+                           "Toronto Police crime rates by neighbourhood, city-wide Toronto rents and "
+                           "vacancy rates, CPI, Bank of Canada, Statistics Canada, and more). Returns tool names, "
                            "descriptions and argument schemas to use with get_canada_data.",
             "parameters": {
                 "type": "object",
@@ -152,7 +235,7 @@ class TeacherTools:
         {
             "name": "find_app_data",
             "description": "Fallback only, after trying MCP-Canada: search the app's own database "
-                           "(e.g. Census 2001, CMHC rents, OSM places) for sources, indicators and "
+                           "(e.g. CMHC rents by zone, OSM places) for sources, indicators and "
                            "geographies whose names match the words. Returns their ids.",
             "parameters": {
                 "type": "object",
@@ -194,7 +277,7 @@ class TeacherTools:
                                    "has no tool for this, or its tool fails or returns no rows."})
         try:
             if name == "get_screen_values":
-                return _clip(self.screen or {"note": "Nothing is selected on screen."})
+                return _clip(_tidy_numbers(self.screen) if self.screen else {"note": "Nothing is selected on screen."})
             if name == "find_canada_data_tools":
                 return self._find(str(args.get("query", "")))
             if name == "get_canada_data":
@@ -285,12 +368,28 @@ class TeacherTools:
         return _clip({"source": source, "observations": rows})
 
 
-# ---------------------------------------------------------------- Gemini (the only provider-specific part)
+def chat_turns(question: str, tools: TeacherTools, history: list[dict] = ()) -> list[tuple[str, str]]:
+    """(role, text) pairs for any model: earlier turns as plain text, then the new question."""
+    turns = []
+    for turn in history:
+        asked_on = f"[Asked on: {turn['page']}]\n" if turn.get("page") else ""
+        turns.append(("user", asked_on + turn["question"]))
+        turns.append(("assistant", turn["answer"]))
+    page = tools.screen.get("title") if isinstance(tools.screen, dict) else None
+    if history:
+        # Small models follow the turn in front of them best, so restate the last question here.
+        question = (f"[Asked on: {page}]\n" if page else "") + (
+            f'[Follow-up to the previous question: "{history[-1]["question"]}". Keep its neighbourhood '
+            f"and measures unless this question names new ones.]\n{question}")
+    turns.append(("user", question))
+    return turns
+
+
+# ---------------------------------------------------------------- Gemini (free tier)
 
 class GeminiModel:
     def __init__(self, model=None, api_key=None, client=None):
-        names = model or os.environ.get("TEACHER_MODEL") or DEFAULT_MODEL
-        self.models = [m.strip() for m in names.split(",") if m.strip()]
+        self.models = [m.strip() for m in (model or GEMINI_MODELS).split(",") if m.strip()]
         self.model = self.models[0]  # the model currently in use
         if client is None:
             api_key = api_key or os.environ.get("GEMINI_API_KEY")
@@ -327,7 +426,8 @@ class GeminiModel:
             self.model = later[0]
             log(f"trying {self.model} instead")
 
-    def answer(self, question: str, tools: TeacherTools, max_steps: int) -> tuple[str, dict]:
+    def answer(self, question: str, tools: TeacherTools, max_steps: int,
+               history: list[dict] = ()) -> tuple[str, dict]:
         from google.genai import types
 
         config = types.GenerateContentConfig(
@@ -339,7 +439,10 @@ class GeminiModel:
             ])],
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         )
-        contents = [types.Content(role="user", parts=[types.Part.from_text(text=question)])]
+        # Earlier turns first, as plain text (their tool calls are not replayed), then the new question.
+        contents = [types.Content(role="model" if role == "assistant" else "user",
+                                  parts=[types.Part.from_text(text=words)])
+                    for role, words in chat_turns(question, tools, history)]
         usage = {"input_tokens": 0, "output_tokens": 0, "requests": 0}
 
         for _ in range(max_steps + 1):
@@ -363,9 +466,134 @@ class GeminiModel:
         return "I could not finish looking that up. Try a narrower question.", usage
 
 
+# ---------------------------------------------------------------- Claude (paid)
+
+class ClaudeModel:
+    def __init__(self, model=None, api_key=None, client=None):
+        self.models = [m.strip() for m in (model or CLAUDE_MODELS).split(",") if m.strip()]
+        self.model = self.models[0]  # the model currently in use
+        self.effort = os.environ.get("TEACHER_EFFORT", "low")
+        if client is None:
+            api_key = api_key or os.environ.get("ANTHROPIC_API_KEY")
+            if not api_key:
+                raise TeacherUnavailable("ANTHROPIC_API_KEY is not set")
+            import anthropic
+            # One quick retry at most: when Claude is busy we move on instead of waiting.
+            client = anthropic.Anthropic(api_key=api_key, max_retries=1,
+                                         timeout=float(os.environ.get("TEACHER_TIMEOUT", "30")))
+        self.client = client
+
+    def _generate(self, **request):
+        """One request, moving down the model list while models are busy."""
+        import anthropic
+
+        while True:
+            started = time.perf_counter()
+            try:
+                response = self.client.messages.create(model=self.model, **request)
+                if response.stop_reason != "refusal":
+                    log(f"{self.model} answered in {time.perf_counter() - started:.1f}s")
+                    return response
+                problem, retry = "Claude declined to answer", True
+            except anthropic.APIStatusError as exc:  # 429 rate limit, 529 overloaded, 5xx...
+                problem, retry = f"Claude error {exc.status_code}: {exc.message}", exc.status_code in RETRY_ON
+            except anthropic.APIConnectionError as exc:  # timeouts and network errors
+                problem, retry = f"Claude request failed: {type(exc).__name__}: {exc}", True
+            log(f"{self.model} failed after {time.perf_counter() - started:.1f}s: {problem}")
+            later = self.models[self.models.index(self.model) + 1:]
+            if not retry or not later:
+                raise TeacherUnavailable(problem)
+            self.model = later[0]
+            log(f"trying {self.model} instead")
+
+    def answer(self, question: str, tools: TeacherTools, max_steps: int,
+               history: list[dict] = ()) -> tuple[str, dict]:
+        request = dict(
+            max_tokens=4096,
+            system=SYSTEM_PROMPT,
+            tools=[{"name": d["name"], "description": d["description"], "input_schema": d["parameters"]}
+                   for d in tools.declarations],
+            output_config={"effort": self.effort},
+            # Caches the prompt so far, so each tool round re-reads it at a tenth of the price.
+            cache_control={"type": "ephemeral"},
+        )
+        messages = [{"role": role, "content": words} for role, words in chat_turns(question, tools, history)]
+        usage = {"input_tokens": 0, "output_tokens": 0, "requests": 0}
+
+        for _ in range(max_steps + 1):
+            response = self._generate(messages=messages, **request)
+            usage["requests"] += 1
+            meta = response.usage
+            usage["input_tokens"] += (meta.input_tokens + (meta.cache_read_input_tokens or 0)
+                                      + (meta.cache_creation_input_tokens or 0))
+            usage["output_tokens"] += meta.output_tokens
+
+            calls = [block for block in response.content if block.type == "tool_use"]
+            if not calls:
+                return "".join(b.text for b in response.content if b.type == "text").strip(), usage
+            # Send the model's turn back unchanged (it may hold thinking blocks), then every result at once.
+            messages.append({"role": "assistant", "content": response.content})
+            messages.append({"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": call.id, "content": tools.run(call.name, dict(call.input or {}))}
+                for call in calls
+            ]})
+        return "I could not finish looking that up. Try a narrower question.", usage
+
+
+# ---------------------------------------------------------------- picking and falling back between providers
+
+class FallbackModel:
+    """Tries each provider in turn: when one is unavailable, the next answers the question from the start."""
+
+    def __init__(self, providers):
+        self.providers = providers
+        self.current = providers[0]
+
+    @property
+    def model(self):
+        return self.current.model
+
+    def answer(self, question, tools, max_steps, history=()):
+        for provider in self.providers:
+            self.current = provider
+            calls, sources = len(tools.calls), len(tools.sources)
+            try:
+                return provider.answer(question, tools, max_steps, history)
+            except TeacherUnavailable as exc:
+                if provider is self.providers[-1]:
+                    raise
+                # Forget the failed attempt's lookups so they aren't listed twice.
+                del tools.calls[calls:], tools.sources[sources:]
+                log(f"{provider.model} unavailable ({exc}); trying the next provider")
+
+
+def make_model(names=None):
+    """The teacher's model from TEACHER_MODEL: one provider, or several that fall back in order."""
+    names = names or os.environ.get("TEACHER_MODEL") or DEFAULT_MODEL
+    groups = []  # consecutive ids of one provider share one client: [(class, [ids])]
+    for name in (n.strip() for n in names.split(",")):
+        if not name:
+            continue
+        kind = ClaudeModel if name.startswith("claude") else GeminiModel
+        if groups and groups[-1][0] is kind:
+            groups[-1][1].append(name)
+        else:
+            groups.append((kind, [name]))
+    providers, problems = [], []
+    for kind, ids in groups:
+        try:
+            providers.append(kind(model=",".join(ids)))
+        except TeacherUnavailable as exc:  # no key for this provider: skip it
+            problems.append(str(exc))
+            log(f"skipping {', '.join(ids)}: {exc}")
+    if not providers:
+        raise TeacherUnavailable("; ".join(problems) or "TEACHER_MODEL lists no models")
+    return providers[0] if len(providers) == 1 else FallbackModel(providers)
+
+
 # ---------------------------------------------------------------- entry point for the view
 
-def ask_teacher(question: str, screen: dict | None, *, model=None, mcp_client=None,
+def ask_teacher(question: str, screen: dict | None, *, history=None, model=None, mcp_client=None,
                 fetch=fetch_from_mcp_canada) -> dict:
     """Answer one student question. Raises TeacherUnavailable if the model can't be used."""
     question = (question or "").strip()[:1000]
@@ -373,9 +601,12 @@ def ask_teacher(question: str, screen: dict | None, *, model=None, mcp_client=No
         raise ValueError("question is empty")
     log(f"question: {question[:120]}")
     tools = TeacherTools(screen, mcp_client=mcp_client, fetch=fetch)
-    model = model or GeminiModel()
+    model = model or make_model()
     max_steps = int(os.environ.get("TEACHER_MAX_STEPS", "6"))
-    answer, usage = model.answer(question, tools, max_steps)
+    history = clean_history(history)
+    if history:
+        log(f"with {len(history)} earlier turn(s)")
+    answer, usage = model.answer(question, tools, max_steps, history)
     return {
         "answer": answer or "I don't have an answer for that.",
         "sources": tools.sources,

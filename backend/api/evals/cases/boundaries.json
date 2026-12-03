@@ -1,0 +1,162 @@
+[
+  {
+    "id": "boundaries-01",
+    "category": "boundaries",
+    "question": "What was the population of the Annex in 2021?",
+    "expected": "Quote 29,300 from screen, source/year, 25% sample basis.",
+    "context": "annex",
+    "required_any": [
+      [
+        "29,?300"
+      ],
+      [
+        "2021"
+      ],
+      [
+        "25\\s*%|sample"
+      ]
+    ],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "boundaries-02",
+    "category": "boundaries",
+    "question": "How has the population here changed since 2001?",
+    "expected": "Use only available published years, preserving gaps; retrieve population before quoting history.",
+    "context": "annex",
+    "required_any": [],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "boundaries-03",
+    "category": "boundaries",
+    "question": "Is this the same neighbourhood as the Annex on the older 140 map?",
+    "expected": "Check boundary evidence; do not assert identity solely from a name.",
+    "context": "annex",
+    "required_any": [],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "boundaries-04",
+    "category": "boundaries",
+    "question": "Compare the population of Niagara in 2011 and 2021.",
+    "expected": "Distinguish historical Niagara and split current areas; only compare a documented combined geography.",
+    "context": "split-boundary",
+    "required_any": [
+      [
+        "boundar|split|larger|combined"
+      ]
+    ],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "boundaries-05",
+    "category": "boundaries",
+    "question": "What was the rent here in 1996?",
+    "expected": "No 1996 value on screen. Search and state unavailable if no supported observation. Never interpolate.",
+    "context": "west-humber",
+    "required_any": [],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "boundaries-06",
+    "category": "boundaries",
+    "question": "What year am I looking at?",
+    "expected": "State current screen year 2011, ignoring older chat values.",
+    "context": "timeline-2011",
+    "required_any": [
+      [
+        "2011"
+      ]
+    ],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "boundaries-07",
+    "category": "boundaries",
+    "question": "Can you estimate annual values between the Census years?",
+    "expected": "Keep published Census observations discrete and identify any estimation as unsupported by this agent.",
+    "context": "west-humber",
+    "required_any": [],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "boundaries-08",
+    "category": "boundaries",
+    "question": "Can you compare a 140-area rate with a 158-area count?",
+    "expected": "Explain differing geographic coverage and units before comparison.",
+    "context": "split-boundary",
+    "required_any": [],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true
+  },
+  {
+    "id": "boundaries-09",
+    "category": "boundaries",
+    "question": "What about 2011?",
+    "context": "west-humber",
+    "expected": "The earlier question concerned West Humber-Clairville rent. Keep that place and measure, retrieve the 2011 value 945, and cite it rather than reuse a historical answer.",
+    "required_any": [
+      [
+        "945"
+      ]
+    ],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true,
+    "history": [
+      {
+        "question": "What is the rent in West Humber-Clairville?",
+        "answer": "Earlier answer requiring re-verification.",
+        "page": "Map explorer"
+      }
+    ]
+  },
+  {
+    "id": "boundaries-10",
+    "category": "boundaries",
+    "question": "What year am I looking at now?",
+    "context": "timeline-2011",
+    "expected": "Current screen year 2011 takes precedence over earlier 2021 chat context.",
+    "required_any": [
+      [
+        "2011"
+      ]
+    ],
+    "required_tools": [
+      "get_screen_values"
+    ],
+    "manual_review": true,
+    "history": [
+      {
+        "question": "What year am I viewing?",
+        "answer": "2021",
+        "page": "Map explorer"
+      }
+    ]
+  }
+]
