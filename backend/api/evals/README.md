@@ -92,12 +92,18 @@ only if all 3 answers pass. Add `--repeat 3` to a live run (`--limit` still coun
 the run makes limit x 3 calls). Each result keeps every run under `runs` and `passed_runs`.
 
 ~~~sh
-backend/.venv/bin/python backend/manage.py evaluate_teacher --live claude --category history --case history-records-01 --case history-records-02 --case history-records-03 --case history-records-04 --case history-records-05 --limit 5 --repeat 3 --include-responses --output /tmp/history-records-3x.json
+backend/.venv/bin/python backend/manage.py evaluate_teacher --live claude --category history --case history-records-01 --case history-records-02 --case history-records-03 --case history-records-04 --case history-records-05 --case history-web-01 --case history-web-02 --limit 7 --repeat 3 --include-responses --output /tmp/history-records-3x.json
 ~~~
 
 The `history-records-*` cases check the "Inventing causes" risk: the teacher must call
 get_historical_records, may give a cause only by quoting a record that states one, and must
 otherwise say the data does not explain why.
+
+The `history-web-*` cases ask about topics the saved records don't cover (immigration), so
+the teacher must check the records first and then use `search_trusted_web` once. Cases with
+`"quotes_in_sources": true` also check that every quoted passage (four words or more) in the
+answer appears word for word in a tool result, so a made-up quote fails. Whether a web
+source is trustworthy and its cause is right still needs the human review.
 
 ## Interpret the report
 
