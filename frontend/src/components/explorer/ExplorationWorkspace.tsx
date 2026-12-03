@@ -3,27 +3,63 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { comparisonHref, explorerHref, parsePlaces, readSavedRaw, subscribeSaved, writeSaved } from "../workflow/state";
 import { useTeacher } from "../workflow/Teacher";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AcrossTimePanel } from "./AcrossTimePanel";
 import { PlacesSidebar, type ExplorerPlace, type SidebarMode } from "./PlacesSidebar";
+import { groupHistoricalPhotos, type HistoricalPhoto, type PhotoViewport } from "@/lib/historicalPhotos";
+import { HISTORY_YEARS, LAST_HISTORY_YEAR } from "@/lib/historicalDates";
 import { CensusTimeline } from "./CensusTimeline";
 import { NeighbourhoodDetailsPanel } from "./NeighbourhoodDetailsPanel";
 import type { BoundarySet, ExplorationSelection, NeighbourhoodProfile } from "./types";
 import styles from "./explorer.module.css";
 import { loadWorkspaceData, loadProfile, type Catalog } from "./data";
-import { MAPBOX_TOKEN } from "@/lib/mapbox";
+import { MAPBOX_TOKEN, TORONTO_BBOX } from "@/lib/mapbox";
 import { findAtSameLocation, loadBoundaries } from "@/lib/boundaries";
 
 const NO_RECOMMENDATIONS: ExplorerPlace[] = [];
 const defaultNeighbourhoodId = (set: BoundarySet) => set.neighbourhoods.find(n => n.code === '1')?.id ?? set.neighbourhoods[0].id;
+function boundarySetForYear(sets: BoundarySet[], year: number) {
+  const preferred = year >= 2021 ? "toronto-158" : "toronto-140";
+  return sets.find(set => set.id === preferred && set.years.includes(year))
+    ?? sets.find(set => set.years.includes(year))
+    ?? sets.find(set => set.id === preferred)
+    ?? sets[0];
+}
+
+async function matchBoundarySet(selection: ExplorationSelection, target: BoundarySet, signal: AbortSignal) {
+  if (selection.boundarySetId === target.id) return selection;
+  try {
+    const [source, destination] = await Promise.all([
+      loadBoundaries(selection.boundarySetId, signal), loadBoundaries(target.id, signal),
+    ]);
+    const id = findAtSameLocation(source, selection.geographyId, destination)?.properties.geography_id;
+    if (id && target.neighbourhoods.some(place => place.id === id)) {
+      return { ...selection, boundarySetId: target.id, geographyId: id };
+    }
+  } catch {
+    // Keep the selected location if its corresponding boundary cannot be resolved.
+  }
+  return selection;
+}
+
 type SavedPlace = ExplorerPlace;
 /** Shared selection is owned here. A teammate can mount the map with renderMap
  * and route map clicks through onSelectionChange; the panel and timeline sync. */
 export function ExplorationWorkspace({ renderMap, recommendedPlaces = NO_RECOMMENDATIONS, initialSidebar = "collapsed", initialAcrossTime = false, recommendationNotice = "" }: {
   initialSidebar?: SidebarMode; initialAcrossTime?: boolean; recommendationNotice?: string;
   recommendedPlaces?: ExplorerPlace[];
-  renderMap?: (selection: ExplorationSelection | null, onSelectionChange: (selection: ExplorationSelection) => void) => ReactNode;
+  renderMap?: (selection: ExplorationSelection | null, onSelectionChange: (selection: ExplorationSelection) => void, history: {
+    year: number;
+    hasCensus: boolean;
+    photoGroups: ReturnType<typeof groupHistoricalPhotos> | undefined;
+    onPhotoViewport?: (bounds: PhotoViewport) => void;
+  }) => ReactNode;
 }) {
+  const [yearWithoutSelection, setYearWithoutSelection] = useState(LAST_HISTORY_YEAR);
+  const [photoBounds, setPhotoBounds] = useState(TORONTO_BBOX.join(","));
+  const onPhotoViewport = useCallback((bounds: PhotoViewport) => setPhotoBounds(bounds.join(",")), []);
+  const [photoResponse, setPhotoResponse] = useState<{ year: number; photos: HistoricalPhoto[] | null }>();
+  const [photoRetry, setPhotoRetry] = useState(0);
   const router = useRouter();
   const { openTeacher, setContext } = useTeacher();
   const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -46,9 +82,39 @@ export function ExplorationWorkspace({ renderMap, recommendedPlaces = NO_RECOMME
   const profile = result?.key === selectionKey ? result.profile : null;
   const error = profileError?.key === selectionKey ? profileError.message : '';
 
+  const year = viewSelection?.year ?? yearWithoutSelection;
+  const censusYears = useMemo(() => [...new Set(sets.flatMap(set => set.years))], [sets]);
+  const hasCensus = activeSet?.years.includes(year) ?? false;
+  const photoFrom = `${year}-01-01`;
+  const photoTo = `${year}-12-31`;
+  const photoKey = renderMap && MAPBOX_TOKEN
+    ? new URLSearchParams({ from: photoFrom, to: photoTo, bbox: photoBounds }).toString()
+    : "";
+  // Keep pins visible during viewport refreshes. A date change still clears stale results.
+  const currentPhotos = photoKey && photoResponse?.year === year ? photoResponse : undefined;
+  const photoGroups = useMemo(() => currentPhotos?.photos ? groupHistoricalPhotos(currentPhotos.photos) : undefined, [currentPhotos]);
+
+  useEffect(() => {
+    if (!photoKey) return;
+    const abort = new AbortController();
+    fetch(`/api/historical-photos/?${photoKey}`, { signal: abort.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error("Photo catalog unavailable");
+        return await response.json() as { photos: HistoricalPhoto[] };
+      })
+      .then(({ photos }) => {
+        if (!abort.signal.aborted) setPhotoResponse({ year, photos });
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setPhotoResponse({ year, photos: null });
+      });
+    return () => abort.abort();
+  }, [photoKey, year, photoRetry]);
+
+  const photoCount = photoGroups?.reduce((count, group) => count + group.length, 0) ?? 0;
   useEffect(() => {
     const abort = new AbortController();
-    loadWorkspaceData(abort.signal).then(data => {
+    loadWorkspaceData(abort.signal).then(async data => {
       setCatalog(data.catalog);
       setSets(data.boundary_sets);
       const params = new URLSearchParams(window.location.search);
@@ -62,13 +128,19 @@ export function ExplorationWorkspace({ renderMap, recommendedPlaces = NO_RECOMME
         setLoadError('No neighbourhood data is loaded. Import the published Census data to explore housing.');
         return;
       }
-      setSelection({ boundarySetId: current.id, geographyId: current.neighbourhoods.find(n => n.id === requestedId)?.id ?? defaultNeighbourhoodId(current), year: current.years.includes(Number(params.get("year"))) ? Number(params.get("year")) : current.years.at(-1)! });
+      const requestedYear = Number(params.get("year"));
+      const year = HISTORY_YEARS.includes(requestedYear) ? requestedYear : Math.max(...data.boundary_sets.flatMap(set => set.years));
+      const target = boundarySetForYear(data.boundary_sets, year);
+      const next = requestedSet && requestedId
+        ? await matchBoundarySet({ boundarySetId: requestedSet.id, geographyId: requestedId, year }, target, abort.signal)
+        : { boundarySetId: target.id, geographyId: defaultNeighbourhoodId(target), year };
+      if (!abort.signal.aborted) setSelection(next);
     }).catch(e => { if (!abort.signal.aborted) setLoadError(e.message); });
     return () => abort.abort();
   }, [initialSidebar, recommendedPlaces, router]);
 
   useEffect(() => {
-    if (!viewSelection || !catalog) return;
+    if (!viewSelection || !catalog || !hasCensus) return;
     const abort = new AbortController();
     const key = `${viewSelection.geographyId}:${viewSelection.year}`;
     loadProfile(catalog, viewSelection.geographyId, viewSelection.year, abort.signal)
@@ -76,7 +148,7 @@ export function ExplorationWorkspace({ renderMap, recommendedPlaces = NO_RECOMME
       .then(data => { if (abort.signal.aborted) return; setResult({ key, profile: data }); setProfileError(null); })
       .catch(e => { if (!abort.signal.aborted) setProfileError({ key, message: e.message }); });
     return () => abort.abort();
-  }, [viewSelection, catalog]);
+  }, [viewSelection, catalog, hasCensus]);
 
   function savePlaces(next: SavedPlace[]) {
     if (!writeSaved(next)) setStorageNotice('Saved places are available for this session only.');
@@ -84,23 +156,22 @@ export function ExplorationWorkspace({ renderMap, recommendedPlaces = NO_RECOMME
   function updateSelection(next: ExplorationSelection) {
     setPreview(null);
     const set = sets.find(s => s.id === next.boundarySetId);
-    if (set?.years.includes(next.year) && set.neighbourhoods.some(n => n.id === next.geographyId)) setSelection(next);
+    if (set && (next.year === year || set.years.includes(next.year)) && set.neighbourhoods.some(n => n.id === next.geographyId)) setSelection(next);
   }
-  /** Starts a new selection in another set at the same place on the map. Names and codes
-   * are never matched across sets, because they don't imply the areas are the same. */
-  async function switchBoundarySet(set: BoundarySet) {
-    if (!selection) return;
-    setPreview(null);
+  async function changeYear(year: number) {
     switchAbort.current?.abort();
+    setPreview(null);
+    if (!viewSelection) {
+      setYearWithoutSelection(year);
+      return;
+    }
+    const next = { ...viewSelection, year };
+    setSelection(next);
+    const target = boundarySetForYear(sets, year);
+    if (!target || target.id === next.boundarySetId) return;
     const abort = switchAbort.current = new AbortController();
-    let geographyId = defaultNeighbourhoodId(set);
-    try {
-      const [source, target] = await Promise.all([loadBoundaries(selection.boundarySetId, abort.signal), loadBoundaries(set.id, abort.signal)]);
-      const match = findAtSameLocation(source, selection.geographyId, target)?.properties.geography_id;
-      if (match && set.neighbourhoods.some(n => n.id === match)) geographyId = match;
-    } catch { if (abort.signal.aborted) return; }
-    // Both sets share the same Census years now, so keep the year the person was looking at.
-    setSelection({ boundarySetId: set.id, geographyId, year: set.years.includes(selection.year) ? selection.year : set.years.at(-1)! });
+    const matched = await matchBoundarySet(next, target, abort.signal);
+    if (!abort.signal.aborted) setSelection(current => current === next ? matched : current);
   }
   useEffect(() => {
     setContext(profile ? { profiles: [profile], title: `${profile.geography.name} · ${profile.year} Census` } : null);
@@ -139,20 +210,24 @@ export function ExplorationWorkspace({ renderMap, recommendedPlaces = NO_RECOMME
         {(!renderMap || !MAPBOX_TOKEN) && selection && activeSet && <div className={styles.locationControls}>
           <label>Neighbourhood<select aria-label="Neighbourhood" value={selection.geographyId} onChange={e => setSelection({ ...selection, geographyId: e.target.value })}>{activeSet.neighbourhoods.map(n => <option key={n.id} value={n.id}>{n.name}</option>)}</select></label>
         </div>}
-        {renderMap ? <div className={styles.mapSlot}>{renderMap(viewSelection, updateSelection)}</div> : loadError ? <div className={styles.mapMessage} role="alert"><h1>Data is unavailable</h1><p>{loadError}</p><button className={styles.secondaryButton} onClick={() => window.location.reload()}>Try again</button></div> : !selection ? <div className={styles.mapMessage} role="status">Loading neighbourhoods…</div> : <div className={styles.mapMessage}>
+        {renderMap ? <div className={styles.mapSlot}>{renderMap(viewSelection, updateSelection, { year, hasCensus, photoGroups, onPhotoViewport })}</div> : loadError ? <div className={styles.mapMessage} role="alert"><h1>Data is unavailable</h1><p>{loadError}</p><button className={styles.secondaryButton} onClick={() => window.location.reload()}>Try again</button></div> : !selection ? <div className={styles.mapMessage} role="status">Loading neighbourhoods…</div> : <div className={styles.mapMessage}>
           <span className={styles.mapPlaceholderMark} aria-hidden="true">⌖</span><span className={styles.kicker}>A SPACE FOR EXPLORATION</span><h2>The map belongs here.</h2><p>Explore housing in the details panel.<br />The shared map will connect here when it is ready.</p><span className={styles.placeholderTag}>Housing data connected <span aria-hidden="true">✓</span></span>
         </div>}
-        {(!selection || !activeSet) && <div className={styles.mapDock}><CensusTimeline years={[]} year={null} onYearChange={() => {}} /></div>}
-        {selection && activeSet && <div className={styles.mapDock}>
-          <div className={styles.dockRow}>
-            <div className={styles.selectedCard}><span className={styles.rustKicker}>SELECTED PLACE</span><strong>{selectedPlace?.name}</strong><p>Selected neighbourhood · choose a year below to explore its Census data.</p></div>
-            <button type="button" className={styles.acrossTime} onClick={() => router.push(explorerHref(viewSelection, !acrossTime))}>{acrossTime ? "Back to single-period view" : "Compare this location across time"}</button>
-          </div>
-          <CensusTimeline years={activeSet.years} year={viewSelection?.year ?? selection.year} onYearChange={year => { setPreview(null); setSelection({ ...(viewSelection ?? selection), year }); }} controls={
-            <select aria-label="Boundary set" value={viewSelection?.boundarySetId ?? selection.boundarySetId} onChange={e => void switchBoundarySet(sets.find(s => s.id === e.target.value)!)}>{sets.map(s => <option key={s.id} value={s.id}>{s.label} neighbourhoods · {s.years.join(', ')}</option>)}</select>} />
-        </div>}
+        <div className={styles.mapDock}>
+          {selection && activeSet && <div className={styles.dockRow}>
+            <div className={styles.selectedCard}><span className={styles.rustKicker}>SELECTED PLACE</span><strong>{selectedPlace?.name}</strong></div>
+            <button type="button" className={styles.acrossTime} disabled={!hasCensus && !acrossTime} onClick={() => router.push(explorerHref(viewSelection, !acrossTime))}>{acrossTime ? "Back to single-period view" : "Compare this location across time"}</button>
+          </div>}
+          <CensusTimeline censusYears={censusYears} year={year} onYearChange={changeYear} photoStatus={photoKey && (!currentPhotos ? "Loading historical photos…" : currentPhotos.photos === null ?
+            <>Historical photos unavailable. <button type="button" onClick={() => {
+              setPhotoResponse(undefined);
+              setPhotoRetry(count => count + 1);
+            }}>Retry</button></> : photoGroups?.length
+              ? `${photoCount} ${photoCount === 1 ? "photo" : "photos"} at ${photoGroups.length} ${photoGroups.length === 1 ? "location" : "locations"}. Hover or tap a brown pin.`
+              : `No historical photos in this view for ${year}.`)} />
+        </div>
       </section>
-      {profile ? acrossTime ? <AcrossTimePanel key={profile.geography.id} profile={profile} onCompare={addSelected} onAskTeacher={openTeacher} saved={isSaved} limitReached={saved.length >= 5} /> : <NeighbourhoodDetailsPanel profile={profile} catalog={catalog} saved={isSaved} limitReached={saved.length >= 5} onCompare={addSelected} onAskTeacher={openTeacher} /> : <aside className={styles.detailsPanel}><div className={styles.panelScroll} role={error ? 'alert' : 'status'}><span className={styles.kicker}>NEIGHBOURHOOD DETAILS</span><h2>{error ? 'Could not load this selection' : loadError ? 'Waiting for published data' : 'Loading housing data…'}</h2><p>{error || loadError || 'Finding the selected Census period and its sources.'}</p>{error && <button className={styles.secondaryButton} onClick={() => setSelection(s => s ? { ...s } : null)}>Try again</button>}</div></aside>}
+      {profile ? acrossTime ? <AcrossTimePanel key={profile.geography.id} profile={profile} onCompare={addSelected} onAskTeacher={openTeacher} saved={isSaved} limitReached={saved.length >= 5} /> : <NeighbourhoodDetailsPanel profile={profile} catalog={catalog} saved={isSaved} limitReached={saved.length >= 5} onCompare={addSelected} onAskTeacher={openTeacher} /> : <aside className={styles.detailsPanel}><div className={styles.panelScroll} role={error ? 'alert' : 'status'}><span className={styles.kicker}>NEIGHBOURHOOD DETAILS</span><h2>{error ? 'Could not load this selection' : loadError ? 'Waiting for published data' : viewSelection && !hasCensus ? `No Census housing data for ${year}` : 'Loading housing data…'}</h2><p>{error || loadError || (viewSelection && !hasCensus ? 'Choose a marked Census year to view neighbourhood data.' : 'Finding the selected Census period and its sources.')}</p>{error && <button className={styles.secondaryButton} onClick={() => setSelection(s => s ? { ...s } : null)}>Try again</button>}</div></aside>}
     </main>
 
   </div>;

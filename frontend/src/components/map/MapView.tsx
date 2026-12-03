@@ -4,13 +4,17 @@
 // requests it. It must stay above "use client" to count.
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import { MAPBOX_TOKEN, TORONTO_BBOX, TORONTO_CENTER, type Place } from "@/lib/mapbox";
 import { boundsOf, type Boundaries } from "@/lib/boundaries";
 import { shadingColor, type Shading } from "@/lib/shading";
 import { AMENITY_LAYERS, displayName, formatDistance, PARKS_LAYER, walkMinutes } from "@/lib/amenities";
 import { LAND_USE_CATEGORIES } from "@/lib/landUse";
+import type { HistoricalPhoto, PhotoViewport } from "@/lib/historicalPhotos";
+import type { AvailableHistoricalDataset } from "@/lib/historicalImagery";
+import { mountHistoricalPhotoPins } from "./historicalPhotoPins";
+import { mountHistoricalLayers, type HistoricalMapStatus } from "./historicalMapLayer";
 import styles from "./MapView.module.css";
 
 type Props = {
@@ -34,6 +38,9 @@ type Props = {
   parks?: GeoJSON.FeatureCollection | null;
   // Display-only map for the landing page: no controls, panning or zooming by the user.
   preview?: boolean;
+  historicalDataset?: AvailableHistoricalDataset;
+  historicalPhotoGroups?: HistoricalPhoto[][];
+  onPhotoViewport?: (bounds: PhotoViewport) => void;
   compact?: boolean;
   label?: string;
   className?: string;
@@ -77,12 +84,15 @@ export function hoverText(amenity: HoverProperties, park: HoverProperties, neigh
   return null;
 }
 
-export default function MapView({ selected, boundaries, selectedGeographyId, onGeographyClick, onPlaceDismiss, show3dObjects = true, showTransit = true, showBoundaries = true, amenities, parks, landUse, shading, preview = false, compact = false, label = "Map of Toronto", className }: Props) {
+export default function MapView({ selected, boundaries, selectedGeographyId, onGeographyClick, onPlaceDismiss, show3dObjects = true, showTransit = true, showBoundaries = true, amenities, parks, landUse, shading, historicalDataset, historicalPhotoGroups, onPhotoViewport, preview = false, compact = false, label = "Map of Toronto", className }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const markerRef = useRef<mapboxgl.Marker | null>(null);
   const [ready, setReady] = useState(false);
   const [mapError, setMapError] = useState("");
+  const hoverLabelRef = useRef<mapboxgl.Popup | null>(null);
+  const [historyStatus, setHistoryStatus] = useState<{ id: string; status: HistoricalMapStatus }>();
+  const displayedHistoryStatus = historyStatus?.id === historicalDataset?.id ? historyStatus?.status : "loading";
   const [flat, setFlat] = useState(false);
   // The load handler is registered once, so it reads the latest callback from a ref.
   const clickRef = useRef(onGeographyClick);
@@ -123,6 +133,8 @@ export default function MapView({ selected, boundaries, selectedGeographyId, onG
       return;
     }
     const onError = (event: mapboxgl.ErrorEvent) => {
+      const sourceId = (event as mapboxgl.ErrorEvent & { sourceId?: string }).sourceId;
+      if (sourceId?.startsWith("history-")) return;
       const status = (event.error as Error & { status?: number }).status;
       if (status === 401 || status === 403) {
         setMapError("Map access was denied. Check your Mapbox public token and its allowed website URLs.");
@@ -197,6 +209,7 @@ export default function MapView({ selected, boundaries, selectedGeographyId, onG
       // One label for whatever is on top under the cursor, so labels never stack:
       // an amenity point, else a park, else the neighbourhood.
       const hoverLabel = new mapboxgl.Popup({ closeButton: false, closeOnClick: false, offset: 12 });
+      hoverLabelRef.current = hoverLabel;
       map.on("mousemove", (e) => {
         const found = (id: string) => map.queryRenderedFeatures(e.point, { layers: [id] })[0]?.properties ?? undefined;
         const [amenity, park, zone, area] = HOVER_LAYERS.map(found);
@@ -213,11 +226,45 @@ export default function MapView({ selected, boundaries, selectedGeographyId, onG
     return () => {
       resize.disconnect();
       container.removeEventListener("click", onContainerClick);
+      hoverLabelRef.current?.remove();
+      hoverLabelRef.current = null;
       markerRef.current = null;
       mapRef.current = null;
       map.remove();
     };
   }, [preview, compact]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map || !onPhotoViewport) return;
+    const publish = () => {
+      const bounds = map.getBounds();
+      if (!bounds) return;
+      const lower = (value: number) => Math.max(-180, Math.floor(value * 10000) / 10000);
+      const upper = (value: number) => Math.min(180, Math.ceil(value * 10000) / 10000);
+      onPhotoViewport([
+        lower(bounds.getWest()), Math.max(-90, lower(bounds.getSouth())),
+        upper(bounds.getEast()), Math.min(90, upper(bounds.getNorth())),
+      ]);
+    };
+    map.on("moveend", publish);
+    publish();
+    return () => { map.off("moveend", publish); };
+  }, [ready, onPhotoViewport]);
+
+  useLayoutEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map || !historicalPhotoGroups?.length) return;
+    return mountHistoricalPhotoPins(map, historicalPhotoGroups, () => hoverLabelRef.current?.remove());
+  }, [ready, historicalPhotoGroups]);
+
+  useLayoutEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map || !historicalDataset) return;
+    return mountHistoricalLayers(map, historicalDataset, status =>
+      setHistoryStatus(previous => previous?.id === historicalDataset.id && previous.status === status
+        ? previous : { id: historicalDataset.id, status }));
+  }, [ready, historicalDataset]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -316,6 +363,14 @@ export default function MapView({ selected, boundaries, selectedGeographyId, onG
     <div ref={containerRef} className={styles.canvas} aria-label={label} role="region" />
     {mapError ? <div className={`${styles.status} ${compact ? styles.compactStatus : ""}`} role="alert"><strong>Map unavailable</strong><p>{mapError}</p><button type="button" onClick={() => window.location.reload()}>Try again</button></div>
       : !ready && <div className={styles.loading} role="status">Loading the map…</div>}
+    {ready && historicalDataset && displayedHistoryStatus !== "ready" && <div className={styles.historyNotice} role="status">
+      {displayedHistoryStatus === "loading" && <>Loading {historicalDataset.year} map imagery…</>}
+      {displayedHistoryStatus === "outside" && <>The map is centred outside the {historicalDataset.year} imagery.
+        <button type="button" onClick={() => mapRef.current?.fitBounds(historicalDataset.bounds, { padding: 48, maxZoom: 15 })}>Show map coverage</button>
+      </>}
+      {displayedHistoryStatus === "zoom" && <>Zoom in to see the {historicalDataset.year} imagery.</>}
+      {displayedHistoryStatus === "error" && <>Historical imagery unavailable. The modern map is still available.</>}
+    </div>}
     {compact && !preview && <div className={styles.compactControls} role="group" aria-label={`${label} controls`}>
       <button type="button" aria-label={`Zoom in on ${label}`} onClick={() => mapRef.current?.zoomIn()}>+</button>
       <button type="button" aria-label={`Zoom out on ${label}`} onClick={() => mapRef.current?.zoomOut()}>−</button>
@@ -332,6 +387,27 @@ export default function MapView({ selected, boundaries, selectedGeographyId, onG
         setFlat(next);
         mapRef.current?.easeTo({ pitch: next ? 0 : 60, duration: 600 });
       }}>{flat ? "3D" : "2D"}</button>
+      {historicalPhotoGroups?.length === 0 && <button type="button" className={styles.photoCoverage} onClick={() => {
+        flatRef.current = true;
+        setFlat(true);
+        mapRef.current?.fitBounds(
+          [[TORONTO_BBOX[0], TORONTO_BBOX[1]], [TORONTO_BBOX[2], TORONTO_BBOX[3]]],
+          { padding: 36, bearing: 0, pitch: 0, duration: 450 },
+        );
+      }}>Search all Toronto</button>}
+      {!!historicalPhotoGroups?.length && <button type="button" className={styles.photoCoverage} onClick={() => {
+        const map = mapRef.current;
+        if (!map) return;
+        if (historicalPhotoGroups.length === 1) {
+          map.easeTo({ center: historicalPhotoGroups[0][0].coordinates, zoom: 14, duration: 450 });
+          return;
+        }
+        const bounds = new mapboxgl.LngLatBounds();
+        for (const [photo] of historicalPhotoGroups) bounds.extend(photo.coordinates);
+        map.fitBounds(bounds, {
+          padding: 86, maxZoom: 14, duration: 450, bearing: map.getBearing(), pitch: map.getPitch(),
+        });
+      }}>Show photo locations</button>}
     </div>}
   </div>;
 }

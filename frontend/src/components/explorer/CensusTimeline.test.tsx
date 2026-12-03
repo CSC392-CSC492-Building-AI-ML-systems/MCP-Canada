@@ -3,24 +3,20 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { CensusTimeline } from "./CensusTimeline";
 
-it("keeps the timeline visible without inventing years before data loads", () => {
-  const html = renderToStaticMarkup(createElement(CensusTimeline, { years: [], year: null, onYearChange: () => {} }));
-  expect(html).toContain("Census data not loaded");
-  expect(html).not.toContain('type="range"');
-  expect(html).not.toContain("null Census");
+it("allows annual scrubbing even when Census data is unavailable", () => {
+  const html = renderToStaticMarkup(createElement(CensusTimeline, { censusYears: [], year: 2002, onYearChange: () => {} }));
+  expect(html).toContain('min="2000"');
+  expect(html).toContain('max="2026"');
+  expect(html).toContain('step="1"');
+  expect(html).toContain('value="2002"');
+  expect(html).toContain('aria-valuetext="2002"');
+  expect(html).not.toContain('disabled=""');
 });
 
-it("exposes only the loaded Census years as discrete slider steps", () => {
-  const html = renderToStaticMarkup(createElement(CensusTimeline, { years: [2001, 2006, 2011, 2016], year: 2011, onYearChange: () => {} }));
-  expect(html).toContain('type="range"');
-  expect(html).toContain('max="3"');
-  expect(html).toContain('value="2"');
+it("marks Census years as shortcuts on the same annual timeline", () => {
+  const html = renderToStaticMarkup(createElement(CensusTimeline, { censusYears: [2001, 2006, 2011, 2016], year: 2011, onYearChange: () => {} }));
+  expect(html).toContain('value="2011"');
   expect(html).toContain('aria-valuetext="2011 Census"');
+  expect(html).toContain(">2006<");
   expect(html).not.toContain(">2021<");
-});
-
-it("disables scrubbing when the boundary set has only one loaded year", () => {
-  const html = renderToStaticMarkup(createElement(CensusTimeline, { years: [2021], year: 2021, onYearChange: () => {} }));
-  expect(html).toContain('disabled=""');
-  expect(html).toContain("2021 Census");
 });
