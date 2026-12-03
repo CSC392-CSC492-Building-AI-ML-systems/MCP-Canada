@@ -233,8 +233,9 @@ export default function MapView({ selected, boundaries, selectedGeographyId, onG
     } : boundaries;
     if (shading) map.setPaintProperty("shading-fill", "fill-color", shadingColor(shading) as mapboxgl.ExpressionSpecification);
     map.getSource<mapboxgl.GeoJSONSource>(SOURCE)?.setData(data ?? EMPTY);
-    // A grey basemap while shading, so parks, water and streets don't tint the colours.
-    map.setConfigProperty("basemap", "theme", shading ? "monochrome" : "default");
+    // A faded basemap while shading: parks, water and streets keep their colour, softened,
+    // so they don't tint the shading colours.
+    map.setConfigProperty("basemap", "theme", shading ? "faded" : "default");
     map.setPaintProperty("shading-fill", "fill-opacity", shading ? 0.8 : 0.65);
     // The green tint would muddy the shading colours, so only the thick outline marks the selection.
     map.setPaintProperty("selected-fill", "fill-opacity", shading ? 0 : 0.25);
