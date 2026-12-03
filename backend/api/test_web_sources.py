@@ -54,6 +54,8 @@ class SearchTests(SimpleTestCase):
         self.assertFalse(any("wikipedia" in d for d in tool["allowed_domains"]))
         self.assertLessEqual(tool["max_uses"], 3)
         self.assertIn("Annex", client.requests[0]["messages"][0]["content"])
+        self.assertGreaterEqual(client.requests[0]["max_tokens"], 4096)
+        self.assertEqual(client.requests[0]["output_config"], {"effort": "low"})
 
     def test_drops_old_pages_wikipedia_and_duplicates(self):
         old = search_response(cite("An old page about the area."), page_age="May 1, 1998")
@@ -69,6 +71,23 @@ class SearchTests(SimpleTestCase):
                                      content=NS(type="web_search_tool_result_error", error_code="unavailable"))])
         self.assertIn("note", web_sources.search("Why?", client=FakeClient(error_block)))
         self.assertIn("error", web_sources.search("  ", client=FakeClient()))
+
+    def test_retries_without_sites_the_crawler_cannot_read(self):
+        class BlockingClient(FakeClient):
+            def create(self, **request):
+                self.requests.append(request)
+                if len(self.requests) == 1:
+                    raise RuntimeError("Error code: 400 - {'message': \"The following domains are not accessible "
+                                       "to our user agent: ['cbc.ca']. Read more: https://support.anthropic.com\"}")
+                return self.response
+        client = BlockingClient(search_response(cite("Many newcomers first settle in Thorncliffe Park.")))
+        found = web_sources.search("Why?", "Thorncliffe Park", client=client)
+        self.assertEqual(len(client.requests), 2)
+        self.assertNotIn("cbc.ca", client.requests[1]["tools"][0]["allowed_domains"])
+        self.assertEqual(len(found["web_sources"]), 1)
+
+    def test_star_is_not_searched(self):
+        self.assertNotIn("thestar.com", web_sources.TRUSTED_DOMAINS)
 
     def test_no_key_means_no_search(self):
         with self.settings():
@@ -118,7 +137,7 @@ class TeacherToolTests(SimpleTestCase):
 
     def test_tool_is_offered_and_the_prompt_sets_its_rules(self):
         self.assertIn("search_trusted_web", [d["name"] for d in TeacherTools.declarations])
-        self.assertIn("you may call search_trusted_web once", SYSTEM_PROMPT)
+        self.assertIn("you must call search_trusted_web once before answering", SYSTEM_PROMPT)
         self.assertIn("comes from a web\n  search, not a verified record", SYSTEM_PROMPT)
         self.assertIn("never Wikipedia", SYSTEM_PROMPT)
 

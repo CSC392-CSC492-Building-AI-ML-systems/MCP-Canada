@@ -87,3 +87,8 @@ class ConversationalToneTests(SimpleTestCase):
     def test_users_are_not_called_students(self):
         self.assertNotIn("student", SYSTEM_PROMPT)
         self.assertIn("renters, newcomers, people planning a move", SYSTEM_PROMPT)
+
+    def test_answers_stay_focused(self):
+        self.assertIn("Pick the two or three numbers that best answer the question", SYSTEM_PROMPT)
+        self.assertIn("Never describe your process or tools", SYSTEM_PROMPT)
+        self.assertIn("Only mention records that are about what was asked", SYSTEM_PROMPT)
