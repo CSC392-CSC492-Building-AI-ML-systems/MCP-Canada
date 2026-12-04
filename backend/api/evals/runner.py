@@ -87,6 +87,8 @@ def _run_once(case, provider, responses, answer_fn, model_factory, include_respo
                 if "history" not in inspect.signature(answer_fn).parameters:
                     raise RuntimeError("Conversation evaluation requires shared-chat PR #41")
                 kwargs["history"] = list(case.history)
+            if "keep_tool_results" in inspect.signature(answer_fn).parameters:
+                kwargs["keep_tool_results"] = True
             response = answer_fn(case.question, get_context(case.context), **kwargs)
         checks = grade(case, response)
         row.update(checks)

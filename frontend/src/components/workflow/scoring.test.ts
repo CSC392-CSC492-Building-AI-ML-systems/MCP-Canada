@@ -48,7 +48,7 @@ it("flags rent over budget and says by how much", () => {
 it("explains why a weighted trip is unavailable", () => {
   const trips = { ...profile, weights: [0, 4, 4, 0, 0, 0] };
   const noAddress = byKey(scoreBreakdown(null, empty, trips)!.factors);
-  expect(noAddress.commute).toMatchObject({ status: "unavailable", reason: "No work address in your profile" });
+  expect(noAddress.commute).toMatchObject({ status: "unavailable", reason: "No destination 1 address in your profile" });
   const withAddress = { ...trips, workPoint: { lng: -79.38, lat: 43.65 }, schoolPoint: { lng: -79.4, lat: 43.7 } };
   const f = byKey(scoreBreakdown(null, empty, withAddress, { work: 20, school: null })!.factors);
   expect(f.commute).toMatchObject({ status: "scored", score: 100, detail: "20 min by transit, within your 40-minute limit" });
@@ -138,9 +138,9 @@ it("explains the score from its own factors: strongest, weakest, flags and gaps"
 it("names the trade-off when a place is over budget or a trip is over the limit", () => {
   const both = { ...profile, weights: [5, 4, 4, 0, 0, 0], workPoint: { lng: -79.38, lat: 43.65 }, schoolPoint: { lng: -79.4, lat: 43.7 } };
   const lines = explainScore(scoreBreakdown(2300, empty, both, { work: 20, school: 55 })!);
-  expect(lines[0]).toBe("Strongest: Commute to work, 100/100 (20 min by transit, within your 40-minute limit).");
+  expect(lines[0]).toBe("Strongest: Travel to destination 1, 100/100 (20 min by transit, within your 40-minute limit).");
   expect(lines).toContain("Rent is over your budget.");
-  expect(lines).toContain("The school trip (55 min) is over your limit.");
+  expect(lines).toContain("The destination 2 trip (55 min) is over your limit.");
 });
 
 it("never mentions weight-0 factors and says plainly when there is no score", () => {
@@ -156,7 +156,7 @@ it("gives the AI teacher the score exactly as shown, with every factor and why i
   expect(s).toMatchObject({ neighbourhood: "Erindale", match_score: b.score, based_on: "2 of the 3 factors weighted in the profile", why: explainScore(b) });
   expect(s.factors.find(f => f.factor === "Safety")).toEqual({ factor: "Safety", weight: 2, score: null,
     note: "Unavailable: No police data for 2021. Left out of the score." });
-  expect(s.factors.find(f => f.factor === "Commute to work")?.note).toBe("Off (weight 0 in the profile). Left out of the score.");
+  expect(s.factors.find(f => f.factor === "Travel to destination 1")?.note).toBe("Off (weight 0 in the profile). Left out of the score.");
 });
 
 it("tells the teacher each scored factor's method and source", () => {
@@ -175,4 +175,11 @@ it("sends match scores ahead of the profiles, and nothing extra when there are n
   expect(sent.match_scores).toEqual(scores);
   expect(withScores(screen, null)).toBe(screen);
   expect(withScores(null, JSON.stringify(scores))).toBeNull();
+});
+
+
+it("explains that a zero trip limit prevents scoring rather than implying missing route data", () => {
+  const p = { ...profile, trip: 0, weights: [0, 2, 2, 0, 0, 0], workPoint: { lng: -79.38, lat: 43.65 }, schoolPoint: { lng: -79.4, lat: 43.66 } };
+  const result = scoreBreakdown(null, empty, p, { work: 20, school: 25 })!;
+  for (const key of ["commute", "school"]) expect(result.factors.find(f => f.key === key)).toMatchObject({ status: "unavailable", reason: "Set a trip limit above 0 minutes in your profile to score travel times" });
 });

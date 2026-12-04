@@ -34,8 +34,8 @@ describe("Everyday needs", () => {
     const html = renderToStaticMarkup(createElement(NeighbourhoodDetailsPanel, { profile }));
     expect(html).toContain("Set up your profile");
     expect(html).toContain("Add income");
-    expect(html).toContain("Add work address");
-    expect(html).toContain("Add school address");
+    expect(html).toContain("Add destination 1");
+    expect(html).toContain("Add destination 2");
     expect(html).not.toContain("No profile");
     expect(html).toContain('href="/housing/profile');
   });

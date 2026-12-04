@@ -3,7 +3,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { measuredNumber, money } from "../explorer/NeighbourhoodDetailsPanel";
 import type { NeighbourhoodProfile } from "../explorer/types";
-import type { SearchProfile } from "./state";
+import { DESTINATION_LABELS, destinationSummary, type SearchProfile } from "./state";
 import { type AmenityKey, type ComparisonExtras, type NearbyCategory } from "./comparison-extras";
 import { FACTORS, lifestyleMatch, scoreBreakdown, screenScore, type Breakdown } from "./scoring";
 import { useTeacherScores } from "./Teacher";
@@ -87,7 +87,7 @@ export function ComparisonTable({ profiles, preferences, extras, commutes = noTr
     <tr><th scope="row">Houses & low-rise homes<small>Share of occupied dwellings: detached, semi, row, duplex · Census 2021 only</small></th>{profiles.map(p => <td key={p.geography.id}>{pct(extras?.byPlace[p.geography.id]?.lowRisePct)}</td>)}</tr>
     <tr><th scope="row">Immigrants<small>Share of residents · Census 2021 only · for context, not scored</small></th>{profiles.map(p => <td key={p.geography.id}>{pct(extras?.byPlace[p.geography.id]?.immigrantPct)}</td>)}</tr>
     <tr><th scope="row">Visible minority residents<small>Share of residents · Census 2021 only · for context, not scored</small></th>{profiles.map(p => <td key={p.geography.id}>{pct(extras?.byPlace[p.geography.id]?.visibleMinorityPct)}</td>)}</tr>
-    {(["work", "school"] as const).map(trip => <tr key={trip}><th scope="row">To {trip}{preferences && ` · ${preferences.mode}`}<small>{tripNote(trip, commutes[trip])}</small></th>{profiles.map((p, i) => <td key={p.geography.id} className={mark(best[trip], i)}><TripValue state={commutes[trip]} id={p.geography.id} limit={preferences?.trip} />{tag(best[trip], i)}</td>)}</tr>)}
+    {(["work", "school"] as const).map(trip => <tr key={trip}><th scope="row">To {DESTINATION_LABELS[trip].toLowerCase()}{preferences && ` · ${preferences.mode}`}<small>{destinationSummary(preferences, trip)}</small><small>{tripNote(trip, commutes[trip])}</small></th>{profiles.map((p, i) => <td key={p.geography.id} className={mark(best[trip], i)}><TripValue state={commutes[trip]} id={p.geography.id} limit={preferences?.trip} />{tag(best[trip], i)}</td>)}</tr>)}
     {nearbyRows.map(([key, label, note, category]) => <tr key={key}><th scope="row">{label}<small>{note}{extras?.asOf[category] ? ` · ${extras.asOf[category]}` : ""}, not historical</small></th>{profiles.map((p, i) => { const place = extras?.byPlace[p.geography.id]; const r = place?.ranks?.[key];
       return <td key={p.geography.id} className={mark(best.nearby[key], i)}>{extras ? <>{num(place?.[key])}{tag(best.nearby[key], i)}{r != null && <small>Denser than about {r}% of {p.geography.boundary_set === "toronto-140" ? "the 140" : "the 158"} neighbourhoods</small>}</> : "…"}</td>; })}</tr>)}
     <tr><th scope="row">Parks within 1 km<small>City Green Spaces{extras?.asOf.park ? ` · ${extras.asOf.park}` : ""}, current, not historical · green space as share of area</small></th>{profiles.map((p, i) => { const place = extras?.byPlace[p.geography.id];
@@ -97,7 +97,7 @@ export function ComparisonTable({ profiles, preferences, extras, commutes = noTr
     <tr><th scope="row">Lifestyle match<small>Your chosen lifestyle priorities that have data</small></th>{profiles.map((p, i) => { const m = extras ? lifestyleMatch(extras.byPlace[p.geography.id], preferences?.priorities) : null;
       return <td key={p.geography.id} className={mark(best.lifestyle, i)}>{!extras ? "…" : !m ? <>—<small>Choose lifestyle priorities in your profile</small></> : <>{m.score === null ? "—" : `${m.score} / 100`}{tag(best.lifestyle, i)}<small>{[m.scored.length ? `Scored: ${m.scored.join(", ")}` : "", m.unscored.length ? `Not scored (no data): ${m.unscored.join(", ")}` : ""].filter(Boolean).join(" · ")}</small></>}</td>; })}</tr>
     <tr><th scope="row">Data gaps</th>{profiles.map(p => { const place = extras?.byPlace[p.geography.id];
-      const tripGaps = (["work", "school"] as const).flatMap(trip => commutes[trip].status !== "no-destination" && commutes[trip].status !== "loading" && tripMinutes(commutes[trip], p.geography.id) === null ? [`${trip === "work" ? "commute" : "school"} time`] : []);
+      const tripGaps = (["work", "school"] as const).flatMap(trip => commutes[trip].status !== "no-destination" && commutes[trip].status !== "loading" && tripMinutes(commutes[trip], p.geography.id) === null ? [`${DESTINATION_LABELS[trip].toLowerCase()} time`] : []);
       const gaps = [...(commutes.work.status === "no-destination" && commutes.school.status === "no-destination" ? ["commute"] : tripGaps), ...(extras && place?.parks == null ? ["parks"] : []), ...(extras && lifestyleMatch(place, preferences?.priorities)?.score == null ? ["lifestyle"] : []), ...(extras && !place?.safety ? ["safety"] : []), ...nearbyRows.flatMap(([key, , , category]) => extras && place?.[key] == null ? [gapName[category]] : []), ...(measuredNumber(p.metrics.cost) === null ? ["shelter cost"] : [])];
       return <td key={p.geography.id}>{p.available_years.length === 0 ? `No ${p.year} Census data for this area (boundaries changed in 2021). ` : ""}{gaps.join(", ").replace(/^./, c => c.toUpperCase())}</td>; })}</tr>
   </tbody></table></div>;

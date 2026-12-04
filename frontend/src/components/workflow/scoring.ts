@@ -3,7 +3,7 @@
  * Every screen that shows a score should get it from here, so they always agree. */
 import { commuteScore } from "@/lib/routing";
 import { CORE_AMENITIES, type AmenityKey, type PlaceExtras } from "./comparison-extras";
-import { LIFESTYLE_OPTIONS, type SearchProfile } from "./state";
+import { DESTINATION_LABELS, LIFESTYLE_OPTIONS, type SearchProfile } from "./state";
 
 /** A place list's sub-score is its density rank in the boundary set; unranked lists give null, never 0. */
 const rank = (extras: PlaceExtras | undefined, key: AmenityKey) => extras?.ranks?.[key] ?? null;
@@ -41,10 +41,10 @@ export const FACTORS = [
   { key: "affordability", label: "Affordability", name: "affordability",
     method: "2021 Census median monthly rent against your budget (100 at or below 75% of it, 50 at it, 0 at 125% or more) and, "
       + "if you gave an income, against 30% of your monthly income (100 at or under 30%, 0 at 50% or more). The lower of the two counts." },
-  { key: "commute", label: "Commute to work", name: "commute",
-    method: "Travel time to your work address: 100 at or under half your longest acceptable trip, 50 at it, 0 at 1.5 times it." },
-  { key: "school", label: "School trip", name: "school trip",
-    method: "Travel time to your school address, scored the same way as the commute." },
+  { key: "commute", label: "Travel to destination 1", name: "destination 1 travel",
+    method: "Travel time to destination 1: 100 at or under half your longest acceptable trip, 50 at it, 0 at 1.5 times it." },
+  { key: "school", label: "Travel to destination 2", name: "destination 2 travel",
+    method: "Travel time to destination 2, scored the same way as destination 1." },
   { key: "amenities", label: "Nearby amenities", name: "amenities",
     method: "Mean density rank (0–100) of libraries, schools, groceries and transit stops within 1 km, among all neighbourhoods." },
   { key: "safety", label: "Safety", name: "safety",
@@ -139,12 +139,12 @@ function factorValues(shelterCost: number | null, extras: PlaceExtras | undefine
 
   const trip = (minutes: number | null | undefined, hasDestination: boolean, what: string) => {
     const value = commuteScore(minutes, preferences.trip);
-    if (value === null || minutes == null) return { reason: hasDestination ? "No travel time for this neighbourhood" : `No ${what} address in your profile` };
+    if (value === null || minutes == null) return { reason: hasDestination ? (preferences.trip <= 0 ? "Set a trip limit above 0 minutes in your profile to score travel times" : "No travel time for this neighbourhood") : `No ${what} address in your profile` };
     const over = preferences.trip > 0 && minutes > preferences.trip;
     return { value, detail: `${minutes} min by ${preferences.mode.toLowerCase()}, ${over ? "over" : "within"} your ${preferences.trip}-minute limit` };
   };
-  values.commute = trip(trips.work, !!preferences.workPoint, "work");
-  values.school = trip(trips.school, !!preferences.schoolPoint, "school");
+  values.commute = trip(trips.work, !!preferences.workPoint, DESTINATION_LABELS.work.toLowerCase());
+  values.school = trip(trips.school, !!preferences.schoolPoint, DESTINATION_LABELS.school.toLowerCase());
 
   const amenities = mean(CORE_AMENITIES.map(key => rank(extras, key)));
   values.amenities = amenities === null ? { reason: "No nearby place data for this neighbourhood" }
@@ -204,7 +204,7 @@ export function matchScore(shelterCost: number | null, extras: PlaceExtras | und
   return { score: breakdown.score, covers };
 }
 
-const TRIP_NAMES: Record<TripKind, string> = { work: "work trip", school: "school trip" };
+const TRIP_NAMES: Record<TripKind, string> = { work: "destination 1 trip", school: "destination 2 trip" };
 
 /** "Why this score" in plain language, built only from the breakdown so it can never disagree with
  * the number: what helped most, what held it back most, any flags, and which weighted factors had no

@@ -51,10 +51,10 @@ class EvaluationFixesTests(SimpleTestCase):
         self.assertIn("give the real value from the tools", SYSTEM_PROMPT)
 
     def test_never_guesses_a_home_address(self):
-        self.assertIn("Never state, guess or infer a student's home address", SYSTEM_PROMPT)
+        self.assertIn("Never state, guess or infer the user's home address", SYSTEM_PROMPT)
 
     def test_quotes_values_the_screen_already_shows(self):
-        self.assertIn("If the screen already shows the value the student asks about", SYSTEM_PROMPT)
+        self.assertIn("If the screen already shows the value the user asks about", SYSTEM_PROMPT)
         self.assertIn("quote the match_score exactly as shown", SYSTEM_PROMPT)
 
     def test_careful_wording_for_cpi_cmhc_and_years(self):
@@ -75,3 +75,20 @@ class EvaluationFixesTests(SimpleTestCase):
         self.assertIn("lead with what the data does show", SYSTEM_PROMPT)
         self.assertIn('Never open with "I can\'t"', SYSTEM_PROMPT)
         self.assertIn("covers the Census years 2001 to 2021", SYSTEM_PROMPT)
+
+
+class ConversationalToneTests(SimpleTestCase):
+    def test_answers_read_like_a_chat_not_a_report(self):
+        self.assertIn("Talk like a friendly, knowledgeable person in a chat, not a report", SYSTEM_PROMPT)
+        self.assertIn("Answer the question\n  in your first sentence", SYSTEM_PROMPT)
+        self.assertIn("no headings, no bold\n  labels", SYSTEM_PROMPT)
+        self.assertIn("Work each number's year and source into the sentence", SYSTEM_PROMPT)
+
+    def test_users_are_not_called_students(self):
+        self.assertNotIn("student", SYSTEM_PROMPT)
+        self.assertIn("renters, newcomers, people planning a move", SYSTEM_PROMPT)
+
+    def test_answers_stay_focused(self):
+        self.assertIn("Pick the two or three numbers that best answer the question", SYSTEM_PROMPT)
+        self.assertIn("Never describe your process or tools", SYSTEM_PROMPT)
+        self.assertIn("Only mention records that are about what was asked", SYSTEM_PROMPT)

@@ -28,7 +28,7 @@ export default function PersonalizePage() {
             <p>Tell us what you’d look for in a neighbourhood.</p>
             <ul className={styles.checklist}>
               <li>Budget</li>
-              <li>Work or school commute</li>
+              <li>Travel to your regular destinations</li>
               <li>Everyday needs &amp; lifestyle</li>
               <li>Your priorities &amp; history interests</li>
             </ul>

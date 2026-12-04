@@ -360,7 +360,8 @@ class HistoricalRecordCaseTests(SimpleTestCase):
         return next(c for c in load_cases(category="history") if c.id == case_id)
 
     def reply(self, text):
-        return {"answer": text, "tool_calls": [{"tool": "get_historical_records", "arguments": {}}]}
+        return {"answer": text, "tool_calls": [{"tool": "get_historical_records", "arguments": {}}],
+                "tool_results": ['{"quotes": ["Fifteen years ago, the Regent Park neighbourhood in Toronto looked quite different."]}']}
 
     def test_cases_load_with_their_screens(self):
         ids = {c.id for c in load_cases(category="history")}
@@ -384,3 +385,40 @@ class HistoricalRecordCaseTests(SimpleTestCase):
         case = self.case("history-records-03")
         answer_only = {"answer": "Rent rose, but the data does not explain why.", "tool_calls": []}
         self.assertIn("Required evidence tool not called: get_historical_records", grade(case, answer_only)["failures"])
+
+
+class QuoteSourceGradingTests(SimpleTestCase):
+    def case(self):
+        return sample(required_any=[], required_tools=[], quotes_in_sources=True)
+
+    def test_quote_found_in_tool_results_passes(self):
+        response = answer('The record says "the neighbourhood needed significant upgrades to buildings".',
+                          tool_results=['{"quotes": ["the neighbourhood needed significant upgrades to buildings"]}'])
+        self.assertTrue(grade(self.case(), response)["checks_passed"])
+
+    def test_made_up_quote_fails(self):
+        response = answer('The record says "rents doubled because of new condos nearby".',
+                          tool_results=['{"quotes": ["something else entirely here"]}'])
+        result = grade(self.case(), response)
+        self.assertFalse(result["checks_passed"])
+        self.assertTrue(any("Quote not found" in f for f in result["failures"]))
+
+    def test_missing_tool_results_fails(self):
+        self.assertIn("No tool results saved to check quotes against",
+                      grade(self.case(), answer('"some quote with four words"'))["failures"])
+
+    def test_live_runner_asks_the_agent_for_tool_results(self):
+        seen = {}
+
+        def ask(question, screen, model=None, keep_tool_results=False):
+            seen["keep"] = keep_tool_results
+            return answer()
+        run_cases([sample()], provider="claude", answer_fn=ask, model_factory=lambda _: None)
+        self.assertTrue(seen["keep"])
+
+    def test_web_cases_require_both_lookups_in_order_of_trust(self):
+        for case in [c for c in load_cases(category="history") if c.id.startswith("history-web-")]:
+            with self.subTest(case=case.id):
+                self.assertEqual(case.required_tools, ("get_historical_records", "search_trusted_web"))
+                self.assertTrue(case.quotes_in_sources)
+                self.assertIn("wikipedia", case.forbidden)

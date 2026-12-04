@@ -7,7 +7,7 @@ import { loadComparisonExtras, type ComparisonExtras } from "../workflow/compari
 import { tripMinutes, useCommutes } from "../workflow/commutes";
 import { explainScore, FACTORS, scoreBreakdown, screenScore, type Factor } from "../workflow/scoring";
 import { useTeacherScores } from "../workflow/Teacher";
-import { PROFILE_KEY, parseProfile, readSession, subscribeSession } from "../workflow/state";
+import { DESTINATION_LABELS, destinationSummary, PROFILE_KEY, parseProfile, readSession, subscribeSession, unresolvedDestinations } from "../workflow/state";
 import { TripValue, tripNote } from "../workflow/TripCells";
 import { RentalContext } from "./RentalContext";
 import { NeighbourhoodMetrics } from "./NeighbourhoodMetrics";
@@ -32,11 +32,11 @@ function SourceNote({ measurement }: { measurement: Measurement }) {
 /** One row of the score breakdown: a number and bar when scored, otherwise why it is left out. */
 function FactorRow({ factor }: { factor: Factor }) {
   const value = factor.status === "scored" ? `${factor.score} / 100` : factor.status === "off" ? "Off · weight 0" : "Unavailable";
-  const note = factor.status === "scored" ? factor.detail : factor.status === "unavailable" ? `${factor.reason}. Left out of the score.` : null;
+  const note = factor.status === "scored" ? factor.detail : factor.status === "unavailable" ? `${factor.reason}. Left out of the score.` : "Weight 0: this factor does not affect your score or recommendations.";
   return <div className={styles.scoreRow}>
     <div><span>{factor.label}{factor.status !== "off" && ` · weight ${factor.weight}`}</span><span>{value}</span></div>
     <span className={styles.scoreTrack}>{factor.status === "scored" && <span style={{ width: `${factor.score}%` }} />}</span>
-    {note && <p className={styles.caption}>{note}</p>}
+    {note && <p className={styles.caption}>{note}{factor.status === "off" && <> <Link href="/housing/profile/#profile-weights-section">Change importance in your profile</Link></>}</p>}
   </div>;
 }
 
@@ -56,6 +56,7 @@ export function NeighbourhoodDetailsPanel({ profile, catalog, onCompare, saved, 
   const preferences = useMemo(() => parseProfile(rawPreferences), [rawPreferences]);
   // Uses the same income and rent budget as the match score, so the two always agree.
   const result = affordability(costValue, preferences?.income ?? "", preferences?.rent ?? "");
+  const pendingDestinations = unresolvedDestinations(preferences);
   const commutePlaces = useMemo(() => [{ id: profile.geography.id, boundarySetId: profile.geography.boundary_set }], [profile.geography.id, profile.geography.boundary_set]);
   const commutes = useCommutes(commutePlaces, preferences);
   // Ranks, safety and lifestyle data for this place, ranked against every neighbourhood in its boundary set,
@@ -101,13 +102,13 @@ export function NeighbourhoodDetailsPanel({ profile, catalog, onCompare, saved, 
           ? <strong>{result.incomeShare.toFixed(1)}%</strong>
           : !preferences?.income.trim() ? <Link href="/housing/profile/">Add income</Link>
           : <small>Shelter cost unavailable for {profile.year}</small>}</div>
-        {(['work', 'school'] as const).map(trip => <div key={trip}><span>To {trip}</span>
-          {commutes[trip].status === "no-destination" ? <Link href="/housing/profile/">Add {trip} address</Link>
+        {(['work', 'school'] as const).map(trip => <div key={trip}><span>To {DESTINATION_LABELS[trip].toLowerCase()}</span>{preferences?.[trip].trim() && <small>{destinationSummary(preferences, trip)}</small>}
+          {commutes[trip].status === "no-destination" ? <Link href="/housing/profile/">{pendingDestinations.includes(trip) ? `Confirm ${DESTINATION_LABELS[trip].toLowerCase()}` : `Add ${DESTINATION_LABELS[trip].toLowerCase()}`}</Link>
             : <strong><TripValue state={commutes[trip]} id={profile.geography.id} /></strong>}</div>)}
       </div>
       {(['work', 'school'] as const).some(trip => commutes[trip].status !== 'no-destination') || preferences
-        ? <p className={styles.tripNote}>{(['work', 'school'] as const).map(trip => `To ${trip}${preferences ? ` (${preferences.mode.toLowerCase()})` : ''}: ${tripNote(trip, commutes[trip])}.`).join(' ')}</p>
-        : <p className={styles.tripNote}>Add work or school addresses in your profile to see travel times.</p>}
+        ? <p className={styles.tripNote}>{(['work', 'school'] as const).map(trip => `To ${DESTINATION_LABELS[trip].toLowerCase()}${preferences ? ` (${preferences.mode.toLowerCase()})` : ''}: ${pendingDestinations.includes(trip) ? "Choose an address suggestion in your profile to enable travel times" : tripNote(trip, commutes[trip])}.`).join(' ')}</p>
+        : <p className={styles.tripNote}>Add destinations in your profile to see travel times.</p>}
       <section className={styles.panelSection}><h2>Score breakdown</h2>
         {!preferences ? <div className={styles.profilePrompt}>
           <p>Add your rent budget and choose what matters to you to calculate a personal match score.</p>
