@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandLink } from "@/components/BrandLink";
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
@@ -14,6 +15,8 @@ const LandingMapPreview=dynamic(()=>import('./LandingMapPreview'),{ssr:false,loa
 
 type Place = {id:string;name:string};
 const MIN_ADDRESS_QUERY=3;
+// One neighbourhood, one street and one building, matching what the search box accepts.
+const TRY_PLACES=['Kensington-Chinatown','Queen Street West','Casa Loma'];
 
 export function HomePage() {
   const [query,setQuery]=useState('');
@@ -70,33 +73,37 @@ export function HomePage() {
     setSearchMessage(addressesPending?'Still searching. Choose a result below.':'');
   }
   return <div className={styles.home}>
-    <header className={styles.header}><Link href="/" className={styles.brand} aria-label="Neighbourhood Explorer home"><span className={styles.brandIcon} aria-hidden="true">N</span><span>NEIGHBOURHOOD <span>/ EXPLORER</span></span></Link><nav aria-label="Main navigation"><Link href="/housing/">3D Map Explorer <span aria-hidden="true">↗</span></Link><a href="#about">About</a></nav></header>
+    <header className={styles.header}><BrandLink className={styles.brand} /><nav aria-label="Main navigation"><Link href="/housing/profile/" className={styles.profileLink} aria-label="Open your profile">
+        {/* eslint-disable-next-line @next/next/no-img-element -- local Figma icon */}
+        <img src="/icons/explorer/profile.svg" width={24} height={24} alt="" /></Link></nav></header>
     <main className={styles.main}>
-      <section className={styles.hero} aria-labelledby="home-title"><div className={styles.heroCopy}><p className={styles.kicker}><span/>YOUR NEIGHBOURHOOD, THROUGH TIME</p><h1 id="home-title">Explore history<br/>on a <span>3D map.</span></h1><p className={styles.description}>Look around a neighbourhood in 3D. Move the timeline to see what changed, and inspect historical data beside the map.</p><Link className={styles.primary} href="/housing/">Open 3D Map Explorer <span aria-hidden="true">→</span></Link>
-        <div className={styles.searchArea}><label htmlFor="place-search">Or search a neighbourhood, street, or building</label><form onSubmit={search} className={styles.searchForm} role="search"><span aria-hidden="true">⌕</span><input id="place-search" autoComplete="off" type="search" placeholder="Where would you like to explore?" value={query} onFocus={()=>void prepareSearch()} onChange={e=>{setQuery(e.target.value);setShowResults(true);setSearchMessage('');}} onKeyDown={e=>{if(e.key==='Escape')setShowResults(false);}} aria-describedby="search-scope"/><button type="submit" aria-label="Search places">→</button></form>
-          <p id="search-scope" className={styles.searchScope}>{MAPBOX_TOKEN?'Search Toronto neighbourhoods, streets and buildings.':'Toronto neighbourhood search is available.'}</p>
-          {showResults&&<div className={styles.searchResults} aria-label="Place search results"><div className={styles.searchResultsTop}><strong>Toronto places</strong><button type="button" aria-label="Close search results" onClick={()=>setShowResults(false)}>×</button></div>{searchState==='loading'?<p role="status">Finding neighbourhoods…</p>:searchState==='error'?<p role="status">Search is unavailable right now. You can still <Link href="/housing/">open the explorer</Link>.</p>:needle===''?<p>Start typing a neighbourhood, street or building, such as Annex or 100 Queen St W.</p>:<>
-            {matching.length>0&&<><p className={styles.resultsLabel}>Neighbourhoods</p><ul>{matching.map(p=><li key={p.id}><Link href={`/housing/?neighbourhood=${encodeURIComponent(p.id)}`}>{p.name}<span aria-hidden="true">↗</span></Link></li>)}</ul></>}
-            {addresses.length>0&&<><p className={styles.resultsLabel}>Streets, buildings and places</p><ul>{addresses.map(a=><li key={a.mapboxId}><button type="button" onClick={()=>void chooseAddress(a)}><span>{a.name}{a.detail&&<small>{a.detail}</small>}</span><span aria-hidden="true">↗</span></button></li>)}</ul></>}
-            {addressesPending&&<p role="status">Searching streets and buildings…</p>}
-            {addressResult?.failed&&<p role="status">Street and building search is unavailable right now.</p>}
-            {!matching.length&&!addresses.length&&!addressesPending&&!addressResult?.failed&&<p>No matching place in Toronto.</p>}
-          </>}{searchMessage&&<p role="status">{searchMessage}</p>}</div>}
+      <section className={styles.hero} aria-labelledby="home-title"><div className={styles.heroCopy}><h1 id="home-title">Explore Toronto<br/>through time.</h1><p className={styles.description}>Move the timeline and switch between map layers to see how Toronto’s neighbourhoods changed. Explore historical aerial imagery, archival photos, and Census housing data.</p>
+        <div className={styles.heroActions}>
+          <Link className={styles.primary} href="/housing/">Open the historical map <span aria-hidden="true">→</span></Link>
+          <Link className={styles.secondary} href="/housing/personalize/">Get started <span aria-hidden="true">→</span></Link>
         </div>
-        <div className={styles.searchExamples}><span>TRY A PLACE</span>{['UTM campus','Davis Building','Instructional Centre'].map(place=><button type="button" key={place} onClick={()=>{setQuery(place);void prepareSearch();}}>{place} <span aria-hidden="true">↗</span></button>)}</div>
+        <div className={styles.searchCard}>
+          <div className={styles.searchArea}>
+            <label htmlFor="place-search">{MAPBOX_TOKEN ? 'Find a neighbourhood, street or building' : 'Find a Toronto neighbourhood'}</label>
+            <form onSubmit={search} className={styles.searchForm} role="search"><span aria-hidden="true">⌕</span><input id="place-search" autoComplete="off" type="search" placeholder="Where would you like to explore?" value={query} onFocus={()=>void prepareSearch()} onChange={e=>{setQuery(e.target.value);setShowResults(true);setSearchMessage('');}} onKeyDown={e=>{if(e.key==='Escape')setShowResults(false);}}/><button type="submit" aria-label="Search places">→</button></form>
+            {showResults&&<div className={styles.searchResults} aria-label="Place search results"><div className={styles.searchResultsTop}><strong>Toronto places</strong><button type="button" aria-label="Close search results" onClick={()=>setShowResults(false)}>×</button></div>{searchState==='loading'?<p role="status">Finding neighbourhoods…</p>:searchState==='error'?<p role="status">Search is unavailable right now. You can still <Link href="/housing/">open the explorer</Link>.</p>:needle===''?<p>Start typing a neighbourhood, street or building, such as Annex or 100 Queen St W.</p>:<>
+              {matching.length>0&&<><p className={styles.resultsLabel}>Neighbourhoods</p><ul>{matching.map(p=><li key={p.id}><Link href={`/housing/?neighbourhood=${encodeURIComponent(p.id)}`}>{p.name}<span aria-hidden="true">↗</span></Link></li>)}</ul></>}
+              {addresses.length>0&&<><p className={styles.resultsLabel}>Streets, buildings and places</p><ul>{addresses.map(a=><li key={a.mapboxId}><button type="button" onClick={()=>void chooseAddress(a)}><span>{a.name}{a.detail&&<small>{a.detail}</small>}</span><span aria-hidden="true">↗</span></button></li>)}</ul></>}
+              {addressesPending&&<p role="status">Searching streets and buildings…</p>}
+              {addressResult?.failed&&<p role="status">Street and building search is unavailable right now.</p>}
+              {!matching.length&&!addresses.length&&!addressesPending&&!addressResult?.failed&&<p>No matching place in Toronto.</p>}
+            </>}{searchMessage&&<p role="status">{searchMessage}</p>}</div>}
+          </div>
+          <div className={styles.searchExamples}><span>Try a place</span>{TRY_PLACES.map(place=><button type="button" key={place} onClick={()=>{setQuery(place);void prepareSearch();}}>{place} <span aria-hidden="true">↗</span></button>)}</div>
+        </div>
       </div>
       <div className={styles.previewColumn}><LandingMapPreview/>
       </div></section>
-      <section id="about" className={styles.howItWorks} aria-labelledby="about-title"><div className={styles.sectionIntro}><p className={styles.kicker}>A DIFFERENT WAY TO EXPLORE</p><h2 id="about-title">Browse in 3D <span>·</span> Scrub the timeline <span>·</span> See data change</h2></div><div className={styles.steps}>{[
+      <section id="about" className={styles.howItWorks} aria-labelledby="about-title"><div className={styles.steps}>{[
         ['01','Browse the map','Pan, rotate and zoom. Select any area or building to explore its history.','map'],
         ['02','Move through time','Scroll the timeline to reveal how places changed across different periods.','time'],
         ['03','See the evidence','Read the selected place’s data changes, records and sources beside the map.','data'],
-      ].map(([number,title,copy,icon])=><article key={number}><div className={styles.stepTop}><span>{number}</span><span className={styles.stepIcon} aria-hidden="true">{icon==='map'?'⌖':icon==='time'?'↔':'▤'}</span></div><h3>{title}</h3><p>{copy}</p></article>)}</div><p className={styles.buildNote}>The explorer is being built in stages. Housing data and Census periods are available now; the interactive map and historical imagery are coming next.</p></section>
-      <section className={styles.discover} aria-labelledby="discover-title"><div className={styles.discoverHeading}><p className={styles.kicker}>DISCOVER A PLACE THAT FITS YOU</p><h2 id="discover-title">Find your neighbourhood<br/>through history.</h2><p>Tell us what matters to you. Discover neighbourhoods that match your interests, needs, and the stories you want to explore.</p></div><div className={styles.discoveryCards}>{[
-        ['01 / YOUR PRIORITIES','For your everyday needs','Find places that fit how you live, learn, and explore.','priorities'],
-        ['02 / HISTORY & STORIES','For your curiosity','Discover communities through the people, buildings, and events that shaped them.','stories'],
-        ['03 / PERSONALIZED MATCHES','Made for you','Combine your preferences with local history to uncover places worth exploring.','matches'],
-      ].map(([kicker,title,copy,art])=><article key={kicker}><div className={`${styles.cardArt} ${styles[art]}`} aria-hidden="true"><span/><span/><span/></div><p className={styles.cardKicker}>{kicker}</p><h3>{title}</h3><p>{copy}</p><Link href="/housing/#budget-title">Explore matches <span aria-hidden="true">→</span></Link></article>)}</div><div className={styles.recommendationsCta}><Link className={styles.primary} href="/housing/personalize/">Get neighbourhood recommendations <span aria-hidden="true">→</span></Link><p>Choose whether to set up a profile before exploring.</p></div></section>
-    </main><footer className={styles.footer}><span>NEIGHBOURHOOD / EXPLORER</span><p>Explore places. Ask questions. Follow the evidence.</p><a href="#home-title">Back to top ↑</a></footer>
+      ].map(([number,title,copy])=><article key={number}><div className={styles.stepTop}><span>{number}</span></div><h3>{title}</h3><p>{copy}</p></article>)}</div></section>
+    </main>
   </div>;
 }

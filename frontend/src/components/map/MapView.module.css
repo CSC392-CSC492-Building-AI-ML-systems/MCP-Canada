@@ -1,5 +1,6 @@
-.canvas { position: absolute; inset: 0; }
-.controls { position: absolute; top: 24px; right: 24px; z-index: 2; display: flex; flex-direction: column; gap: 8px; }
+/* Mapbox adds a relative-positioned class to the same element. */
+.canvas, .canvas:global(.mapboxgl-map) { position: absolute; inset: 0; }
+.controls { position: absolute; top: 24px; right: 24px; z-index: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .controls button {
   display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
   background: #fbfbf9; border: 1px solid #cccfc4; border-radius: 10px;
@@ -10,3 +11,79 @@
 .controls button:focus-visible { outline: 3px solid #718c5a; outline-offset: 2px; }
 @media (hover: hover) { .controls button:hover { background: #e6ecdd; } }
 @media (pointer: coarse) { .controls button { width: 44px; height: 44px; } }
+
+.loading { position: absolute; left: 50%; top: 55%; transform: translate(-50%, -50%); padding: 12px 18px; border: 1px solid #cccfc4; border-radius: 12px; background: #fbfbf9; color: #61665e; font-size: 13px; }
+.status { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 180px 24px 48px; background: #f5f1e3; text-align: center; color: #292e29; }
+.status p { max-width: 360px; margin: 12px 0; font-size: 13px; }
+.status button { padding: 10px 18px; border: 0; border-radius: 8px; background: #295738; color: #fbfbf9; cursor: pointer; }
+
+.compactControls { position: absolute; top: 8px; right: 8px; display: grid; z-index: 2; border-radius: 6px; overflow: hidden; }
+.compactControls button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid #cccfc4; background: #fbfbf9; color: #295738; font: inherit; font-size: 17px; cursor: pointer; }
+.compactControls button:focus-visible { outline: 2px solid #295738; outline-offset: -3px; }
+.compactStatus { padding: 12px; font-size: 11px; }
+.compactStatus p { margin: 5px 0; font-size: 10px; line-height: 1.35; }
+
+.photoPin {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #873f2c;
+  color: white;
+  font: 700 13px/1 system-ui, sans-serif;
+  box-shadow: 0 1px 5px #0006;
+  cursor: pointer;
+}
+@media (pointer: coarse) { .photoPin { width: 40px; height: 40px; } }
+.photoPin:hover, .photoPin:focus-visible, .photoPin[aria-expanded="true"] { background: #622d20; z-index: 1; }
+/* Keep the interactive preview above map controls on narrow screens. */
+.photoPopup { z-index: 4; }
+.photoPopup article { width: min(218px, 54cqw); max-height: 55cqh; overflow: auto; color: #1a1f1c; }
+.photoPopup img { display: block; width: 100%; height: min(124px, 26cqh); object-fit: contain; background: #f4f1ec; margin-bottom: 6px; }
+.photoPopup img[hidden] { display: none; }
+.photoPopup p { margin: 3px 0; }
+.photoPopup a { display: inline-block; color: #295738; }
+.photoPopup article div { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-top: 6px; }
+.historyNotice { position: absolute; top: 120px; left: 20px; max-width: 240px; padding: 8px; border-radius: 8px; background: #fbfbf9; color: #5d4a2e; font-size: 12px; }
+.cameraIcon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 14px;
+  margin-top: 2px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+}
+.cameraIcon::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 4px;
+  right: 4px;
+  height: 3px;
+  border: 1.5px solid currentColor;
+  border-bottom: 0;
+  border-radius: 2px 2px 0 0;
+}
+.cameraIcon::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+.historyNotice button { display: block; margin-top: 4px; color: #295738; }
+.photoDismiss { display: block; margin: 5px 0 0 auto; padding: 3px 8px; border: 1px solid #cccfc4; border-radius: 5px; background: #fbfbf9; color: #1a1f1c; cursor: pointer; }
+@media (pointer: coarse) {
+  .photoPopup article { max-height: 33cqh; }
+  .photoDismiss { min-height: 36px; }
+}
+
+/* Keep the navigation controls below the full-width search field on narrow maps. */
+@container (max-width: 480px) {
+  .controls { top: 72px; right: 12px; gap: 6px; }
+}

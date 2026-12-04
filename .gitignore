@@ -11,9 +11,16 @@ __pycache__/
 .DS_Store
 *.tsbuildinfo
 
+# Playwright end-to-end test output
+test-results/
+playwright-report/
+
 # Local databases and source downloads
 *.sqlite3
 *.sqlite3-*
+*.sqlite3.*
 data/raw/
 
 data/normalized/
+
+.idea/
