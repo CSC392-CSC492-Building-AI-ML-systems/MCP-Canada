@@ -321,9 +321,9 @@ change: `cd backend && uv run python manage.py build_boundary_crosswalk`.
 
 ## Commute and school travel times
 
-The "To work" and "To school" rows in the comparison table, and the matching tiles
+The "To destination 1" and "To destination 2" rows in the comparison table, and the matching tiles
 in the neighbourhood panel, show travel times from a central point inside each
-neighbourhood to the work and school addresses chosen on `/housing/profile`. The
+neighbourhood to the two destination addresses chosen on `/housing/profile`. The
 profile's travel mode picks the router:
 
 - **Walk, Bike, Drive**: the [Mapbox Matrix API](https://docs.mapbox.com/api/navigation/matrix/),
@@ -347,3 +347,7 @@ in the feed. Rebuild it after downloading a newer TTC feed. Without it, transit 
 explain that the index is missing; the rest of the page still works.
 
 Last updated: November 2026
+
+The two destinations can be workplaces, schools, childcare or other regular stops. Each has
+its own factor weight; weight 0 excludes it from scores and recommendations while still
+showing travel time. Existing saved profiles retain their legacy work/school storage keys.

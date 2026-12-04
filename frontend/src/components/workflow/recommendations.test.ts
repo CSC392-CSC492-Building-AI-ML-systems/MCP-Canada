@@ -53,3 +53,18 @@ describe("costById", () => {
     expect(Object.fromEntries(costs)).toEqual({ a: 1500, b: null, c: null, d: null, e: null });
   });
 });
+
+
+it("uses both generic destinations independently and respects a zero destination weight", () => {
+  const destinations = { ...profile, work: "First workplace", school: "Second workplace",
+    workPoint: { lng: -79.38, lat: 43.65 }, schoolPoint: { lng: -79.4, lat: 43.67 }, weights: [0, 1, 5, 0, 0, 0] };
+  const candidates = [
+    { ...place("near-first", null, null), trips: { work: 10, school: 45 } },
+    { ...place("near-second", null, null), trips: { work: 45, school: 10 } },
+  ];
+  expect(rankByMatch(candidates, destinations).map(p => p.id)).toEqual(["near-second", "near-first"]);
+  const firstOnly = { ...destinations, weights: [0, 1, 0, 0, 0, 0] };
+  const ranked = rankByMatch(candidates, firstOnly);
+  expect(ranked.map(p => p.id)).toEqual(["near-first", "near-second"]);
+  expect(ranked[0].breakdown.factors.find(f => f.key === "school")).toMatchObject({ label: "Travel to destination 2", status: "off" });
+});
