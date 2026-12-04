@@ -7,7 +7,7 @@ from django.db import migrations
 
 def publish_catalog(apps, schema_editor):
     photo = apps.get_model("api", "HistoricalPhoto")
-    rows = json.loads((Path(__file__).resolve().parents[1] / "data" / "toronto_historical_photos.json").read_text())
+    rows = json.loads((Path(__file__).resolve().parents[1] / "data" / "toronto_historical_photos.json").read_text(encoding="utf-8"))
     photos = photo.objects.using(schema_editor.connection.alias)
     for row in rows:
         if row.get("context", {}).get("category"):
