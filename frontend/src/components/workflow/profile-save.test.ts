@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { parseProfile, profileForSave, type SearchProfile } from "./state";
+import { parseProfile, profileForSave, unresolvedDestinations, DESTINATION_LABELS, destinationSummary, type SearchProfile } from "./state";
 import { scoreBreakdown } from "./scoring";
 import type { PlaceExtras } from "./comparison-extras";
 
@@ -75,4 +75,25 @@ it("leaves a blank rent and a missing work address out of the score instead of c
   // Only scored factors count: school (100) and amenities (80), equally weighted.
   expect(b.score).toBe(90);
   expect(b.flags).not.toContain("over_budget");
+});
+
+
+it("distinguishes typed address text from destinations that can actually be routed", () => {
+  expect(unresolvedDestinations(null)).toEqual([]);
+  expect(unresolvedDestinations(saved)).toEqual([]);
+  const draft = { ...saved, workPoint: null, schoolPoint: undefined };
+  expect(unresolvedDestinations(draft)).toEqual(["work", "school"]);
+  expect(unresolvedDestinations({ ...draft, work: "  " })).toEqual(["school"]);
+  expect(unresolvedDestinations({ ...draft, schoolPoint: school })).toEqual(["work"]);
+  expect(unresolvedDestinations({ ...saved, workPoint: { lng: -75.7, lat: 45.4 } })).toEqual(["work"]);
+});
+
+
+it("keeps legacy saved profiles usable with generic destination labels", () => {
+  const restored = parseProfile(JSON.stringify(saved));
+  expect(restored).toEqual(saved);
+  expect(DESTINATION_LABELS).toEqual({ work: "Destination 1", school: "Destination 2" });
+  expect(destinationSummary(restored, "work")).toBe("100 King St W");
+  expect(destinationSummary(restored, "school")).toBe("UofT");
+  expect(destinationSummary(null, "school")).toBe("Destination 2");
 });

@@ -48,8 +48,8 @@ it("scores amenities as the mean of the available density ranks and safety from 
 it("scores commute and school trips against the longest acceptable trip, skipping missing times", () => {
   const tripsOnly = { ...profile, weights: [0, 4, 2, 0, 0, 0], trip: 30 };
   // commute 30 min → 50; school 15 min → 100; (4 × 50 + 2 × 100) / 6 = 67
-  expect(matchScore(null, empty, tripsOnly, { work: 30, school: 15 })).toEqual({ score: 67, covers: ["commute", "school trip"] });
-  expect(matchScore(null, empty, tripsOnly, { work: null, school: 45 })).toEqual({ score: 0, covers: ["school trip"] });
+  expect(matchScore(null, empty, tripsOnly, { work: 30, school: 15 })).toEqual({ score: 67, covers: ["destination 1 travel", "destination 2 travel"] });
+  expect(matchScore(null, empty, tripsOnly, { work: null, school: 45 })).toEqual({ score: 0, covers: ["destination 2 travel"] });
   expect(matchScore(null, empty, tripsOnly)).toBeNull();
   expect(matchScore(null, empty, { ...tripsOnly, trip: 0 }, { work: 10 })).toBeNull();
 });
