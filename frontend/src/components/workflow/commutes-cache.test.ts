@@ -49,6 +49,12 @@ describe("travel time cache", () => {
     expect(cachedCommuteTimes("Transit", { lng: -79.42, lat: 43.71 }, ["a"])).toBeNull();
   });
 
+  it("returns an empty result, not null, when there is nothing to route", async () => {
+    const result = await commuteTimesCached("Drive", [], { lng: -79.44, lat: 43.73 });
+    expect(result.byId).toEqual({});
+    expect(commuteTimes).not.toHaveBeenCalled();
+  });
+
   it("does not cache a failed request, so it is tried again", async () => {
     const dest = { lng: -79.43, lat: 43.72 };
     commuteTimes.mockRejectedValueOnce(new Error("routing down"));
