@@ -14,52 +14,48 @@ it("accepts a blank rent but still rejects invalid rents", () => {
   expect(parseProfile(JSON.stringify({ ...saved, rent: "abc" }))).toBeNull();
 });
 
-it("saves valid fields when another field is invalid, keeping that field's last saved value", () => {
-  const { profile, held } = profileForSave({ ...saved, income: "-5", trip: 60, weights: [0, 5, 5, 5, 5, 5] }, saved);
+it("saves valid fields when another field is invalid, leaving that field out instead of reusing an old value", () => {
+  const { profile, held } = profileForSave({ ...saved, income: "-5", trip: 60, weights: [0, 5, 5, 5, 5, 5] });
   expect(held).toEqual(["income"]);
-  expect(profile).toMatchObject({ income: "72000", trip: 60, weights: [0, 5, 5, 5, 5, 5] });
+  expect(profile).toMatchObject({ income: "", trip: 60, weights: [0, 5, 5, 5, 5, 5] });
   expect(parseProfile(JSON.stringify(profile))).not.toBeNull();
 });
 
-it("saves blank optional fields, but keeps the saved rent while the rent box is cleared", () => {
-  const cleared = profileForSave({ ...saved, income: "", rent: "", notes: "" }, saved);
-  expect(cleared.profile).toMatchObject({ income: "", rent: "2400" });
-  expect(cleared.held).toEqual(["rent"]);
-  // With no rent ever saved, everything else is still saved with a blank rent.
-  const first = profileForSave({ ...saved, rent: "" }, null);
-  expect(first.held).toEqual([]);
-  expect(first.profile).toMatchObject({ rent: "", trip: 45, workPoint: work });
-  expect(profileForSave({ ...saved, rent: "0" }, null)).toMatchObject({ held: ["rent"], profile: { rent: "" } });
+it("saves a cleared rent box as no budget, so the comparison never shows an old budget the form doesn't", () => {
+  const cleared = profileForSave({ ...saved, income: "", rent: "", notes: "" });
+  expect(cleared.held).toEqual([]);
+  expect(cleared.profile).toMatchObject({ income: "", rent: "", notes: "", trip: 45, workPoint: work });
+  // An invalid rent is flagged and saved as not provided, never as the last saved budget.
+  expect(profileForSave({ ...saved, rent: "0" })).toMatchObject({ held: ["rent"], profile: { rent: "" } });
+  expect(profileForSave({ ...saved, rent: "abc" })).toMatchObject({ held: ["rent"], profile: { rent: "" } });
 });
 
-it("keeps each saved address and its coordinates while a new one is typed, independently", () => {
-  const { profile, held } = profileForSave({ ...saved, work: "200 Ba", workPoint: null }, saved);
-  expect(held).toEqual(["work"]);
-  expect(profile).toMatchObject({ work: "100 King St W", workPoint: work, school: "UofT", schoolPoint: school });
-  // Clearing an address is deliberate and removes only that trip.
-  expect(profileForSave({ ...saved, work: "", workPoint: null }, saved).profile).toMatchObject({ work: "", workPoint: null, schoolPoint: school });
-  // A newly chosen suggestion replaces the old one.
+it("saves each address exactly as shown: typed text without coordinates until a suggestion is chosen", () => {
+  // A new address being typed replaces the old one; it can't be routed until a suggestion is picked.
+  const typing = profileForSave({ ...saved, work: "200 Ba", workPoint: null });
+  expect(typing.held).toEqual([]);
+  expect(typing.profile).toMatchObject({ work: "200 Ba", workPoint: null, school: "UofT", schoolPoint: school });
+  expect(unresolvedDestinations(typing.profile)).toEqual(["work"]);
+  // Clearing an address removes only that trip.
+  expect(profileForSave({ ...saved, work: "", workPoint: null }).profile).toMatchObject({ work: "", workPoint: null, schoolPoint: school });
+  // A newly chosen suggestion is saved with its coordinates.
   const next = { lng: -79.5, lat: 43.7 };
-  expect(profileForSave({ ...saved, work: "New place", workPoint: next }, saved).profile).toMatchObject({ work: "New place", workPoint: next });
+  expect(profileForSave({ ...saved, work: "New place", workPoint: next }).profile).toMatchObject({ work: "New place", workPoint: next });
   // A point outside the Toronto area is never saved.
-  expect(profileForSave({ ...saved, work: "Ottawa", workPoint: { lng: -75.7, lat: 45.4 } }, null).profile).toMatchObject({ work: "Ottawa", workPoint: null });
-  // Typed text with nothing saved before is kept as text, without coordinates.
-  expect(profileForSave({ ...saved, school: "Some school", schoolPoint: null }, null)).toMatchObject({ held: [], profile: { school: "Some school", schoolPoint: null } });
+  expect(profileForSave({ ...saved, work: "Ottawa", workPoint: { lng: -75.7, lat: 45.4 } }).profile).toMatchObject({ work: "Ottawa", workPoint: null });
 });
 
 it("persists intentional clearing of income, notes and both addresses", () => {
   const filled = { ...saved, notes: "Near a park" };
-  const { profile, held } = profileForSave({ ...filled, income: "", notes: "", work: "", workPoint: null, school: "", schoolPoint: null }, filled);
+  const { profile, held } = profileForSave({ ...filled, income: "", notes: "", work: "", workPoint: null, school: "", schoolPoint: null });
   expect(held).toEqual([]);
   expect(profile).toMatchObject({ income: "", notes: "", work: "", workPoint: null, school: "", schoolPoint: null, rent: "2400" });
-  // Once cleared, the old address can't come back when something new is typed without picking a suggestion.
-  expect(profileForSave({ ...filled, work: "Some", workPoint: null }, profile).profile).toMatchObject({ work: "Some", workPoint: null });
 });
 
 it("is stable once saved, so autosave doesn't loop", () => {
   const draft = { ...saved, rent: "", income: "x", work: "typing", workPoint: null };
-  const once = profileForSave(draft, saved).profile;
-  expect(profileForSave(draft, once).profile).toEqual(once);
+  const once = profileForSave(draft).profile;
+  expect(profileForSave({ ...draft, ...once, income: "x" }).profile).toEqual(once);
 });
 
 const noRanks = { libraries: null, schools: null, groceries: null, transitStops: null, dining: null, errands: null, childcare: null, culturalSpaces: null };
