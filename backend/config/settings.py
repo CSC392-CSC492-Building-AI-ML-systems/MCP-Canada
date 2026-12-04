@@ -1,5 +1,14 @@
 """Minimal Django settings. Defaults are for local development."""
 import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+env_file = BACKEND_DIR / ".env"
+if not env_file.is_file():
+    env_file = BACKEND_DIR / "api" / ".env"
+load_dotenv(env_file)
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "true").lower() == "true"
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
@@ -24,7 +33,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3",
-    "NAME": os.environ.get("DJANGO_DB_PATH", str(__import__("pathlib").Path(__file__).resolve().parent.parent / "db.sqlite3"))}}
+    "NAME": os.environ.get("DJANGO_DB_PATH", str(BACKEND_DIR / "db.sqlite3"))}}
 USE_TZ = True
 TIME_ZONE = "UTC"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

@@ -40,7 +40,7 @@ export function LayersPanel({ groups }: { groups: LayerGroup[] }) {
           <span><span className={styles.layerLabel}>{item.label}</span>{item.hint && <span className={styles.layerHint}>{item.hint}</span>}</span>
         </label>)}
       </fieldset>)}
-      <p className={styles.layersNote}>The basemap and nearby places show the present day. Census data follows the timeline.</p>
+      <p className={styles.layersNote}>Aerial imagery and Census data follow the timeline. Nearby places show the present day.</p>
     </div>
   </div>;
 }

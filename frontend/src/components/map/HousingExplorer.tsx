@@ -6,5 +6,5 @@ export function HousingExplorer({ initialSidebar = "collapsed", initialAcrossTim
   initialSidebar?: SidebarMode; initialAcrossTime?: boolean; recommendedPlaces?: ExplorerPlace[]; recommendationNotice?: string;
 }) {
   return <ExplorationWorkspace initialSidebar={initialSidebar} initialAcrossTime={initialAcrossTime} recommendedPlaces={recommendedPlaces} recommendationNotice={recommendationNotice}
-    renderMap={(selection, onSelectionChange) => <HousingMap selection={selection} onSelectionChange={onSelectionChange} />} />;
+    renderMap={(selection, onSelectionChange, history) => <HousingMap selection={selection} onSelectionChange={onSelectionChange} timelineYear={history.year} hasCensus={history.hasCensus} historicalPhotoGroups={history.photoGroups} onPhotoViewport={history.onPhotoViewport} />} />;
 }
