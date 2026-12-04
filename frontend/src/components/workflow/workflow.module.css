@@ -15,9 +15,7 @@
   border-bottom: 1px solid #d6cfba;
   background: #fbfbf9;
 }
-.headerIdentity { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; min-width: 0; }
 .brand { color: #295738; text-decoration: none; font-size: 14px; font-weight: 700; }
-.context { color: #646659; font-size: 12px; font-weight: 600; }
 .header nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 12px; background: #f5f1e3; }
 .header nav a { min-width: 112px; padding: 8px 12px; border-radius: 8px; color: #295738; font-size: 12px; font-weight: 700; text-align: center; text-decoration: none; }
 .header nav a:hover { background: #e6ecdd; }
@@ -235,5 +233,5 @@
 .teacherDialog { position: fixed; inset: 0 0 0 auto; width: min(380px,100vw); height: 100dvh; max-height: none; max-width: none; margin: 0; padding: 0; border: 0; }
 .teacherDialog::backdrop { background: #1a261e44; }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-@media (max-width: 1100px) { .context { display: none; } .comparisonLayout { grid-template-columns: minmax(0,1fr) 300px; } .comparisonMain { padding: 24px 20px; } }
+@media (max-width: 1100px) { .comparisonLayout { grid-template-columns: minmax(0,1fr) 300px; } .comparisonMain { padding: 24px 20px; } }
 @media (max-width: 760px) { .header { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 16px; } .brand { font-size: 12px; } .header nav { grid-column: 1 / -1; grid-row: 2; } .header nav a { min-width: 0; } .comparisonLayout { display: flex; flex-direction: column; height: auto; min-height: 0; } .comparisonMain { overflow: visible; } .comparisonLayout > .teacher { min-height: 650px; max-height: 800px; border-left: 0; border-top: 1px solid #d6cfba; } .teacherLauncher { bottom: 10px; left: 10px; font-size: 11px; } }

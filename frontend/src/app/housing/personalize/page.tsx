@@ -1,3 +1,4 @@
+import { BrandLink } from "@/components/BrandLink";
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import styles from './personalize.module.css';
@@ -9,7 +10,7 @@ export default function PersonalizePage() {
     <div className={styles.page}>
       <header className={styles.header}>
         <div className={styles.headerInner}>
-          <Link href="/" className={styles.brand}>NEIGHBOURHOOD / EXPLORER</Link>
+          <BrandLink className={styles.brand} />
           <Link href="/housing/profile/" className={styles.profile} aria-label="Open your profile">
             {/* eslint-disable-next-line @next/next/no-img-element -- local Figma icon */}
             <img src="/icons/explorer/profile.svg" width={24} height={24} alt="" />

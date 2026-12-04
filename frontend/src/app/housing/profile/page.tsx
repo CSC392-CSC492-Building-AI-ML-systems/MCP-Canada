@@ -1,5 +1,6 @@
 'use client';
 
+import { BrandLink } from "@/components/BrandLink";
 import Link from 'next/link';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
@@ -117,7 +118,7 @@ function ProfileForm({ initial, saved, returnTo, saveOwnProfile }: { initial: Se
   return (
     <div className={styles.page}>
       <nav className={styles.nav} aria-label="Profile navigation">
-        <Link href="/" className={styles.brand}>NEIGHBOURHOOD / EXPLORER</Link>
+        <BrandLink className={styles.brand} />
         <span className={styles.current} aria-current="step">Your profile</span>
         <Link href="/housing/">Explore map</Link>
         <Link href="/housing/compare/">Compare</Link>

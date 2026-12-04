@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandLink } from "@/components/BrandLink";
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
@@ -72,7 +73,7 @@ export function HomePage() {
     setSearchMessage(addressesPending?'Still searching. Choose a result below.':'');
   }
   return <div className={styles.home}>
-    <header className={styles.header}><Link href="/" className={styles.brand} aria-label="Neighbourhood Explorer home">NEIGHBOURHOOD / EXPLORER</Link><nav aria-label="Main navigation"><Link href="/housing/profile/" className={styles.profileLink} aria-label="Open your profile">
+    <header className={styles.header}><BrandLink className={styles.brand} /><nav aria-label="Main navigation"><Link href="/housing/profile/" className={styles.profileLink} aria-label="Open your profile">
         {/* eslint-disable-next-line @next/next/no-img-element -- local Figma icon */}
         <img src="/icons/explorer/profile.svg" width={24} height={24} alt="" /></Link></nav></header>
     <main className={styles.main}>

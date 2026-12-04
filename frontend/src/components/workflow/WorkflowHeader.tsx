@@ -1,12 +1,10 @@
+import { BrandLink } from "@/components/BrandLink";
 import Link from "next/link";
 import styles from "./workflow.module.css";
 
 export function WorkflowHeader({ compare = false, profileLink = "/housing/profile/" }: { compare?: boolean; profileLink?: string }) {
   return <header className={styles.header}>
-    <div className={styles.headerIdentity}>
-      <Link href="/" className={styles.brand}>NEIGHBOURHOOD / EXPLORER</Link>
-      <span className={styles.context}>Toronto · Neighbourhoods</span>
-    </div>
+    <BrandLink className={styles.brand} />
     <nav aria-label="Exploration views">
       <Link href="/housing/" aria-current={compare ? undefined : "page"}>Historical map</Link>
       <Link href="/housing/compare/" aria-current={compare ? "page" : undefined}>Compare</Link>
