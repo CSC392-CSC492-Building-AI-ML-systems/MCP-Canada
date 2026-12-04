@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
-import { DESTINATION_LABELS, LIFESTYLE_OPTIONS, PROFILE_KEY, RECOMMENDED_KEY, clearProfile, parseProfile, profileForSave, readSession, safeReturnTo, subscribeSession, unresolvedDestinations, writeSession, type GeoPoint, type HeldField, type SearchProfile } from '@/components/workflow/state';
+import { DESTINATION_LABELS, LIFESTYLE_OPTIONS, PROFILE_KEY, RECOMMENDED_KEY, clearProfile, parseProfile, profileForSave, readSession, removeSession, safeReturnTo, subscribeSession, unresolvedDestinations, writeSession, type GeoPoint, type HeldField, type SearchProfile } from '@/components/workflow/state';
 import AddressField from '@/components/map/AddressField';
 import styles from '../data/profile.module.css';
 
@@ -20,15 +20,13 @@ const money = new Intl.NumberFormat('en-CA', {
   style: 'currency', currency: 'CAD', maximumFractionDigits: 0,
 });
 
-/** Why a field's latest input wasn't saved; its last saved value is still used. */
+/** Why a field's latest input wasn't saved; it counts as not provided until it is fixed. */
 const heldMessages: Record<HeldField, string> = {
-  rent: 'max monthly rent (enter an amount above $0; your last saved budget is kept)',
+  rent: 'max monthly rent (enter an amount above $0; no budget is used until then)',
   income: 'income (enter an amount above $0, or leave it blank)',
   trip: 'trip length',
   priorities: 'lifestyle priorities (choose up to 3)',
   weights: 'factor weights',
-  work: 'destination 1 (choose a suggestion; your previous location is still used)',
-  school: 'destination 2 (choose a suggestion; your previous location is still used)',
 };
 
 /** What an empty form autosaves as, in profileForSave's field order. */
@@ -40,23 +38,24 @@ const readReturnTo = () => safeReturnTo(new URLSearchParams(window.location.sear
 export default function ProfilePage() {
   // Track writes only for this mounted form. A previous visit must not suppress
   // loading saved destinations into a newly hydrated, initially empty form.
-  const [ownWrite, setOwnWrite] = useState<string | null>(null);
-  const saveOwnProfile = useCallback((serialized: string) => {
-    setOwnWrite(serialized);
-    writeSession(PROFILE_KEY, serialized);
+  // `value: null` records that this form removed the profile itself (every field emptied).
+  const [ownWrite, setOwnWrite] = useState<{ value: string | null } | null>(null);
+  const saveOwnProfile = useCallback((serialized: string | null) => {
+    setOwnWrite({ value: serialized });
+    if (serialized === null) removeSession(PROFILE_KEY); else writeSession(PROFILE_KEY, serialized);
   }, []);
   const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
   const raw = useSyncExternalStore(subscribeSession, () => readSession(PROFILE_KEY), () => null);
   const returnTo = useSyncExternalStore(noSubscribe, readReturnTo, () => null);
   // Remount the form only when the stored profile changes from outside it (first load, clear, another tab).
   const [form, setForm] = useState({ raw, key: 0 });
-  if (raw !== form.raw) setForm({ raw, key: raw !== null && raw === ownWrite ? form.key : form.key + 1 });
+  if (raw !== form.raw) setForm({ raw, key: ownWrite !== null && raw === ownWrite.value ? form.key : form.key + 1 });
   const saved = parseProfile(raw);
   // Do not mount an empty autosaving form while the server snapshot is still in use.
   if (!hydrated) return <p role="status">Loading saved profile…</p>;
   return <ProfileForm key={form.key} initial={saved} saved={saved} returnTo={returnTo} saveOwnProfile={saveOwnProfile} />;
 }
-function ProfileForm({ initial, saved, returnTo, saveOwnProfile }: { initial: SearchProfile | null; saved: SearchProfile | null; returnTo: string | null; saveOwnProfile: (serialized: string) => void }) {
+function ProfileForm({ initial, saved, returnTo, saveOwnProfile }: { initial: SearchProfile | null; saved: SearchProfile | null; returnTo: string | null; saveOwnProfile: (serialized: string | null) => void }) {
   const router = useRouter();
   const [sample, setSample] = useState('');
   const [income, setIncome] = useState(initial?.income ?? '');
@@ -74,24 +73,26 @@ function ProfileForm({ initial, saved, returnTo, saveOwnProfile }: { initial: Se
   const [submitted, setSubmitted] = useState(false);
   const monthly = Number(income) / 12;
   const draft: SearchProfile = { version: 1, income, rent, mode, work, school, trip, priorities, weights, interests, notes, workPoint, schoolPoint };
-  // Valid fields save as entered; an invalid or half-typed field keeps its last saved value instead.
-  const { profile: toSave, held } = profileForSave(draft, saved);
+  // What is saved always matches what the form shows; an invalid field counts as not provided until fixed.
+  const { profile: toSave, held } = profileForSave(draft);
   const serialized = JSON.stringify(toSave);
   const valid = held.length === 0 && parseProfile(serialized) !== null;
   // Finding neighbourhoods needs a rent budget and no invalid values; an address still being typed doesn't block it.
-  const canSubmit = !!rent.trim() && !held.some(field => field !== 'work' && field !== 'school');
+  const canSubmit = !!rent.trim() && held.length === 0;
 
-  // Autosave every change so leaving the page (e.g. back to a comparison) keeps your preferences.
-  // An untouched empty form (first visit, or just cleared) isn't saved, so it doesn't count as a profile.
+  // Autosave every change so leaving the page (e.g. back to a comparison) shows the same preferences.
+  // An empty form is no profile: it is never saved, and emptying every field removes the saved profile,
+  // so other pages show "no profile" instead of a blank one with default weights.
   useEffect(() => {
-    if (parseProfile(serialized) === null || serialized === readSession(PROFILE_KEY)) return;
-    if (readSession(PROFILE_KEY) === null && serialized === BLANK_FORM) return;
+    const stored = readSession(PROFILE_KEY);
+    if (serialized === BLANK_FORM) { if (stored !== null) saveOwnProfile(null); return; }
+    if (parseProfile(serialized) === null || serialized === stored) return;
     saveOwnProfile(serialized);
   }, [serialized, saveOwnProfile]);
   const notSaved = held.map(field => heldMessages[field]);
   const pendingDestinations = unresolvedDestinations(draft);
   const saveStatus = pendingDestinations.length
-    ? `Choose a suggestion for your ${pendingDestinations.map(trip => DESTINATION_LABELS[trip].toLowerCase()).join(" and ")} address to enable travel times. Typed address text alone cannot be used for routing.${held.some(field => field !== "work" && field !== "school") ? ` Other values also need attention: ${notSaved.join("; ")}.` : " Other valid changes save automatically."}`
+    ? `Choose a suggestion for your ${pendingDestinations.map(trip => DESTINATION_LABELS[trip].toLowerCase()).join(" and ")} address to enable travel times. Typed address text alone cannot be used for routing.${held.length ?` Other values also need attention: ${notSaved.join("; ")}.` : " Other valid changes save automatically."}`
     : !saved && serialized === BLANK_FORM ? 'Changes save automatically as you fill in your profile.'
     : notSaved.length ? `✓ Other changes saved. Not saved yet: ${notSaved.join('; ')}.`
     : !rent.trim() ? '✓ Changes saved automatically. Add a max monthly rent to include affordability in your scores.'

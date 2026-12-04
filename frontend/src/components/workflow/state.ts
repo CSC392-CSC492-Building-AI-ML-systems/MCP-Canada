@@ -49,46 +49,35 @@ const validTrip = (n: unknown) => typeof n === "number" && Number.isFinite(n) &&
 const validPriorities = (list: unknown) => Array.isArray(list) && list.length <= 3 && list.every(n => Number.isInteger(n) && n >= 0 && n < 8);
 const validWeights = (list: unknown) => Array.isArray(list) && list.length === 6 && list.every(n => Number.isInteger(n) && n >= 0 && n <= 5);
 
-/** Profile fields whose current input could not be saved, so the last saved value was kept instead. */
-export type HeldField = "rent" | "income" | "trip" | "priorities" | "weights" | "work" | "school";
-/** What autosave stores for a form draft: every valid field as entered, and for each invalid or
- * half-finished field the last saved value (or an empty default), so one bad input never blocks the
- * others or overwrites a good saved value. Blank optional fields are saved as blank. */
-export function profileForSave(draft: SearchProfile, saved: SearchProfile | null): { profile: SearchProfile; held: HeldField[] } {
+/** Profile fields whose current input is invalid, so they are saved as not provided until fixed. */
+export type HeldField = "rent" | "income" | "trip" | "priorities" | "weights";
+/** What autosave stores for a form draft. The stored profile always matches what the form shows, so
+ * every page that reads it (comparison, map, details panel) agrees with the profile page: valid fields
+ * are saved as entered, blank fields as blank, and an invalid field as not provided (blank or the
+ * default), never as an older value the form no longer shows. An address is only routable once a
+ * suggestion with coordinates is chosen; typed text alone is saved without coordinates. */
+export function profileForSave(draft: SearchProfile): { profile: SearchProfile; held: HeldField[] } {
   const held: HeldField[] = [];
-  function keep<T>(field: HeldField, value: T, ok: boolean, previous: T | undefined, fallback: T): T {
+  function check<T>(field: HeldField, value: T, ok: boolean, fallback: T): T {
     if (ok) return value;
     held.push(field);
-    return previous ?? fallback;
+    return fallback;
   }
-  // Blank rent is only kept as blank when nothing was saved before: clearing the box to retype it is temporary.
-  const rentBlank = !draft.rent.trim();
-  const savedRent = saved?.rent.trim() ? saved.rent : undefined;
-  const rent = rentBlank && !savedRent ? draft.rent : keep("rent", draft.rent, !rentBlank && blankOrPositive(draft.rent), savedRent, "");
-  // An address counts once a suggestion with coordinates is picked, or when the box is cleared. While a
-  // new address is being typed, the saved address and its coordinates stay in use.
-  function destination(field: "work" | "school", text: string, point: GeoPoint | null | undefined, savedText = "", savedPoint?: GeoPoint | null) {
-    const chosen = isGeoPoint(point) ? point : null;
-    if (!text.trim() || chosen || !isGeoPoint(savedPoint)) return { text, point: chosen };
-    held.push(field);
-    return { text: savedText, point: savedPoint };
-  }
-  const work = destination("work", draft.work, draft.workPoint, saved?.work, saved?.workPoint);
-  const school = destination("school", draft.school, draft.schoolPoint, saved?.school, saved?.schoolPoint);
+  const point = (p: GeoPoint | null | undefined) => isGeoPoint(p) ? p : null;
   const profile: SearchProfile = {
     version: 1,
-    income: keep("income", draft.income, blankOrPositive(draft.income), saved?.income, ""),
-    rent,
+    income: check("income", draft.income, blankOrPositive(draft.income), ""),
+    rent: check("rent", draft.rent, blankOrPositive(draft.rent), ""),
     mode: draft.mode,
-    work: work.text,
-    school: school.text,
-    trip: keep("trip", draft.trip, validTrip(draft.trip), saved?.trip, 30),
-    priorities: keep("priorities", draft.priorities, validPriorities(draft.priorities), saved?.priorities, []),
-    weights: keep("weights", draft.weights, validWeights(draft.weights), saved?.weights, [3, 3, 3, 3, 3, 3]),
+    work: draft.work,
+    school: draft.school,
+    trip: check("trip", draft.trip, validTrip(draft.trip), 30),
+    priorities: check("priorities", draft.priorities, validPriorities(draft.priorities), []),
+    weights: check("weights", draft.weights, validWeights(draft.weights), [3, 3, 3, 3, 3, 3]),
     interests: draft.interests.filter(s => typeof s === "string"),
     notes: draft.notes,
-    workPoint: work.point,
-    schoolPoint: school.point,
+    workPoint: point(draft.workPoint),
+    schoolPoint: point(draft.schoolPoint),
   };
   return { profile, held };
 }
@@ -134,6 +123,11 @@ export function readSession(key: string): string | null {
 export function writeSession(key: string, value: string) {
   sessionMemory.set(key, value);
   try { sessionStorage.setItem(key, value); } catch { /* Memory retains the flow for this tab. */ }
+  window.dispatchEvent(new Event("explorer-session-change"));
+}
+export function removeSession(key: string) {
+  sessionMemory.set(key, null);
+  try { sessionStorage.removeItem(key); } catch { /* Storage may be blocked. */ }
   window.dispatchEvent(new Event("explorer-session-change"));
 }
 export function clearProfile() {
