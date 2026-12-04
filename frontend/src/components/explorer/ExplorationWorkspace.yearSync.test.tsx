@@ -123,12 +123,12 @@ it("never shows an earlier year's data after a slow response arrives late", asyn
   expect(text("panel")).toBe("Annex 2011");
 });
 
-it("clears Census data in a photo-only year and preserves the year when the map selection changes", async () => {
+it("hides the details panel in a photo-only year and preserves the year when the map selection changes", async () => {
   await renderWorkspace();
   await click(yearButton(2000));
   expect(text("map")).toBe("n1 2000");
   expect(text("panel")).toBeUndefined();
-  expect(container.textContent).toContain("No Census housing data for 2000");
+  expect(container.querySelector("main > aside:last-child")).toBeNull();
   expect(data.loadProfile).toHaveBeenCalledTimes(1);
   await act(async () => changeFromMap({ boundarySetId: "toronto-158", geographyId: "n2", year: 2000 }));
   expect(text("map")).toBe("n2 2000");

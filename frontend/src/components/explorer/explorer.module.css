@@ -7,11 +7,10 @@
 .explorer :where(a,button,input,select,summary):focus-visible { outline: 3px solid #718c5a; outline-offset: 3px; }
 .navigation { height: 72px; display: flex; align-items: center; padding: 14px 24px 14px 20px; gap: 16px; border-bottom: 1px solid var(--line); background: var(--paper); }
 .brand { flex: 0 0 244px; color: var(--green); text-decoration: none; font-size: 14px; font-weight: 700; }
-.navContext { display: flex; align-items: center; min-height: 32px; flex: 0 0 180px; padding: 7px 10px; border-radius: 12px; background: var(--cream); color: var(--green); font-size: 12px; font-weight: 600; }
 .navActions { margin-left: auto; display: flex; align-items: center; gap: 20px; }
 .navActions a { color: var(--muted); font-size: 12px; text-underline-offset: 4px; }
 .savedCount { display: inline-grid; place-items: center; background: var(--sage); border-radius: 50%; min-width: 19px; height: 19px; margin-left: 8px; color: var(--green); }
-.workspace { display: grid; grid-template-columns: 64px minmax(0,1fr) 380px; max-width: none; width: 100%; height: calc(100dvh - 72px); min-height: 690px; margin: 0; padding: 0; overflow: hidden; }
+.workspace { --details-width: 380px; display: grid; grid-template-columns: 64px minmax(0,1fr) var(--details-width); max-width: none; width: 100%; height: calc(100dvh - 72px); min-height: 690px; margin: 0; padding: 0; overflow: hidden; }
 .mapArea { position: relative; min-width: 0; min-height: 600px; background: var(--cream); display: flex; flex-direction: column; }
 .mapTopline { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 25px 28px 15px; position: relative; z-index: 2; }
 .kicker { display: block; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .08em; }
@@ -28,6 +27,9 @@
 .placeholderTag { margin-top: 3px; padding: 6px 11px; border: 1px solid #d2dac7; border-radius: 99px; font-size: 10px; color: var(--green); }
 .placeholderTag span { margin-left: 10px; }
 .mapSlot { position: relative; flex: 1; min-height: 0; }
+/* Extend only the map into the empty details column. The dock keeps its grid width. */
+.mapAreaExpanded::before { content: ""; position: absolute; inset: 0 auto 0 100%; width: var(--details-width); background: var(--cream); }
+.mapAreaExpanded .mapSlot { width: calc(100% + var(--details-width)); }
 /* Dock under the map: selected place, across-time entry and the time scrubber. */
 .mapDock { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 24px 24px; flex-shrink: 0; background: var(--cream); }
 .dockRow { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
@@ -54,7 +56,7 @@
 .timelineYears button[aria-pressed="true"] { color: var(--green); font-weight: 700; }
 @media (hover: hover) { .timelineYears button:hover { color: var(--green); } }
 @media (pointer: coarse) { .timelineYears { height: 44px; } .timelineYears button { height: 44px; } }
-.detailsPanel { width: 380px; background: var(--paper); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.detailsPanel { width: var(--details-width); background: var(--paper); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .panelScroll { overflow-y: auto; overscroll-behavior: contain; flex: 1; min-height: 0; padding: 20px; display: flex; flex-direction: column; gap: 18px; scrollbar-width: thin; scrollbar-color: #bdc6b4 transparent; }
 .neighbourhoodHeading { display: flex; align-items: flex-start; gap: 10px; }
 .neighbourhoodHeading > div:first-child { flex: 1; min-width: 0; }
@@ -133,11 +135,7 @@
 .savedDialog li span { display: block; font-size: 10px; color: var(--muted); margin-top: 4px; }
 .savedDialog li button { background: transparent; border: 0; text-decoration: underline; font-size: 11px; color: #8c4c34; }
 
-.workspaceExpanded { grid-template-columns: 320px minmax(0, 1fr) 380px; }
-.viewNavigation { display: flex; align-items: center; gap: 16px; margin-left: auto; }
-.viewNavigation a, .viewNavigation button { min-width: 164px; border: 0; border-radius: 12px; padding: 10px; text-decoration: none; color: var(--green); background: var(--cream); font-size: 12px; font-weight: 600; text-align: left; }
-.viewNavigation a[aria-current] { color: var(--paper); background: var(--green); }
-.viewNavigation > span { color: #a84f2b; font-size: 10px; font-weight: 700; }
+.workspaceExpanded { grid-template-columns: 320px minmax(0, 1fr) var(--details-width); }
 .profileLink { margin-left: auto; display: grid; place-items: center; flex: 0 0 44px; height: 44px; border: 1px solid var(--green); border-radius: 50%; background: var(--cream); }
 .savedRail { background: var(--cream); border-right: 1px solid #d6cfba; }
 .savedRail > button { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; padding: 24px 0; border: 0; background: none; color: var(--green); font-size: 10px; font-weight: 700; }
@@ -189,10 +187,9 @@
 .comparisonContent select { padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--cream); }
 .comparisonOverflow { overflow-x: auto; }
 .savedDialog { max-width: 900px; }
-@media (min-width: 1600px) { .viewNavigation { margin-left: 76px; } }
-@media (max-width: 1200px) { .viewNavigation > span { display: none; } .navContext { flex-basis: auto; } .brand { flex-basis: auto; font-size: 12px; } .viewNavigation a,.viewNavigation button { min-width: 130px; } .workspaceExpanded { grid-template-columns: 280px minmax(0,1fr) 340px; } .workspaceExpanded .detailsPanel { width: 340px; } .dockRow { gap: 12px; } .acrossTime { width: 40%; font-size: 12px; } }
-@media (max-width: 1000px) { .navContext { display: none; } .workspace { grid-template-columns: 64px minmax(0,1fr) 320px; } .workspaceExpanded { grid-template-columns: 250px minmax(0,1fr) 320px; } .detailsPanel,.workspaceExpanded .detailsPanel { width: 320px; } .placesScroll { padding: 16px; } .explorer .sidebarHeading h2 { font-size: 20px; } .dockRow { flex-direction: column; align-items: stretch; } .selectedCard { max-width: none; } .acrossTime { width: 100%; } .mapDock { padding: 12px; } .timelineHeading { flex-wrap: wrap; } }
-@media (max-width: 760px) { .navigation { height: auto; min-height: 72px; flex-wrap: wrap; padding: 12px 16px; gap: 12px; } .profileLink { order: 1; } .brand { order: 0; } .viewNavigation { order: 2; width: 100%; margin-left: 0; } .viewNavigation a,.viewNavigation button { flex: 1; text-align: center; } .workspace,.workspaceExpanded { display: flex; flex-direction: column; height: auto; min-height: calc(100dvh - 120px); overflow: visible; } .savedRail { height: 52px; } .savedRail > button { flex-direction: row; padding: 10px 16px; justify-content: flex-start; } .savedRail img { width: 24px; height: 24px; } .placesSidebar { max-height: 460px; border-bottom: 1px solid var(--line); } .placeList { grid-template-columns: repeat(2,minmax(0,1fr)); } .placeCard { padding: 10px; } .placeScore { flex-basis: 36px; height: 36px; font-size: 15px; } .sidebarFooter { min-height: 0; } .mapArea { min-height: 0; } .mapSlot { min-height: 500px; flex: none; } .detailsPanel,.workspaceExpanded .detailsPanel { width: 100%; max-height: 800px; border-left: 0; border-top: 1px solid var(--line); } .mapDock { padding: 16px; } .panelScroll { padding: 20px; } .dockRow { flex-direction: row; align-items: center; } .acrossTime { width: 40%; } }
+@media (max-width: 1200px) { .brand { flex-basis: auto; font-size: 12px; } .workspaceExpanded { --details-width: 340px; grid-template-columns: 280px minmax(0,1fr) var(--details-width); } .dockRow { gap: 12px; } .acrossTime { width: 40%; font-size: 12px; } }
+@media (max-width: 1000px) { .workspace,.workspaceExpanded { --details-width: 320px; } .workspaceExpanded { grid-template-columns: 250px minmax(0,1fr) var(--details-width); } .placesScroll { padding: 16px; } .explorer .sidebarHeading h2 { font-size: 20px; } .dockRow { flex-direction: column; align-items: stretch; } .selectedCard { max-width: none; } .acrossTime { width: 100%; } .mapDock { padding: 12px; } .timelineHeading { flex-wrap: wrap; } }
+@media (max-width: 760px) { .navigation { height: auto; min-height: 72px; flex-wrap: wrap; padding: 12px 16px; gap: 12px; } .profileLink { order: 1; } .brand { order: 0; } .workspace,.workspaceExpanded { --details-width: 0px; display: flex; flex-direction: column; height: auto; min-height: calc(100dvh - 120px); overflow: visible; } .savedRail { height: 52px; } .savedRail > button { flex-direction: row; padding: 10px 16px; justify-content: flex-start; } .savedRail img { width: 24px; height: 24px; } .placesSidebar { max-height: 460px; border-bottom: 1px solid var(--line); } .placeList { grid-template-columns: repeat(2,minmax(0,1fr)); } .placeCard { padding: 10px; } .placeScore { flex-basis: 36px; height: 36px; font-size: 15px; } .sidebarFooter { min-height: 0; } .mapArea { min-height: 0; } .mapSlot { min-height: 500px; flex: none; } .detailsPanel,.workspaceExpanded .detailsPanel { width: 100%; max-height: 800px; border-left: 0; border-top: 1px solid var(--line); } .mapDock { padding: 16px; } .panelScroll { padding: 20px; } .dockRow { flex-direction: row; align-items: center; } .acrossTime { width: 40%; } }
 @media (max-width: 440px) { .placeList { grid-template-columns: 1fr; } .dockRow { flex-direction: column; align-items: stretch; } .acrossTime { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .explorer * { scroll-behavior: auto; } .timelineTrack span,.timelineTrack::after,.acrossTime { transition: none; } }
 .scoreTrack > span { display: block; height: 100%; background: #6d8c54; border-radius: 3px; }

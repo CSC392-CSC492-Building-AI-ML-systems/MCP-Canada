@@ -85,6 +85,7 @@ export function ExplorationWorkspace({ renderMap, recommendedPlaces = NO_RECOMME
   const year = viewSelection?.year ?? yearWithoutSelection;
   const censusYears = useMemo(() => [...new Set(sets.flatMap(set => set.years))], [sets]);
   const hasCensus = activeSet?.years.includes(year) ?? false;
+  const hideDetails = !!viewSelection && !hasCensus;
   const photoFrom = `${year}-01-01`;
   const photoTo = `${year}-12-31`;
   const photoKey = renderMap && MAPBOX_TOKEN
@@ -194,8 +195,6 @@ export function ExplorationWorkspace({ renderMap, recommendedPlaces = NO_RECOMME
   return <div className={styles.explorer}>
     <header className={styles.navigation}>
       <Link href="/" className={styles.brand}>NEIGHBOURHOOD / EXPLORER</Link>
-      <span className={styles.navContext}>Toronto · Neighbourhoods</span>
-      <nav className={styles.viewNavigation} aria-label="Exploration views"><Link href="/housing/" aria-current="page">3D Map explorer</Link><button type="button" onClick={() => openComparison(saved)}>Compare selection</button><span>BROWSE THROUGH TIME</span></nav>
       {/* eslint-disable-next-line @next/next/no-img-element -- local Figma icon */}
       <Link href="/housing/profile/" className={styles.profileLink} aria-label="Open your profile"><img src="/icons/explorer/profile.svg" width={24} height={24} alt="" /></Link>
     </header>
@@ -204,7 +203,7 @@ export function ExplorationWorkspace({ renderMap, recommendedPlaces = NO_RECOMME
         onSelect={place => { const next = placeSelection(place); if (next) updateSelection(next); }}
         onPreview={place => setPreview(place ? placeSelection(place) : null)} onRemove={place => savePlaces(saved.filter(p => p.id !== place.id || p.year !== place.year))}
         onCompare={openComparison} notice={sidebar === "recommended" ? recommendationNotice : storageNotice} />
-      <section className={styles.mapArea} aria-label="Shared exploration map area">
+      <section className={hideDetails ? `${styles.mapArea} ${styles.mapAreaExpanded}` : styles.mapArea} aria-label="Shared exploration map area">
         {!renderMap && <div className={styles.mapTopline}><span className={styles.kicker}>EXPLORE A NEIGHBOURHOOD</span><span className={styles.mapStatus}>Map integration pending</span></div>}
         {/* The map's search replaces this picker, but neither is available without a Mapbox token. */}
         {(!renderMap || !MAPBOX_TOKEN) && selection && activeSet && <div className={styles.locationControls}>
@@ -227,7 +226,19 @@ export function ExplorationWorkspace({ renderMap, recommendedPlaces = NO_RECOMME
               : `No historical photos in this view for ${year}.`)} />
         </div>
       </section>
-      {profile ? acrossTime ? <AcrossTimePanel key={profile.geography.id} profile={profile} onCompare={addSelected} onAskTeacher={openTeacher} saved={isSaved} limitReached={saved.length >= 5} /> : <NeighbourhoodDetailsPanel profile={profile} catalog={catalog} saved={isSaved} limitReached={saved.length >= 5} onCompare={addSelected} onAskTeacher={openTeacher} /> : <aside className={styles.detailsPanel}><div className={styles.panelScroll} role={error ? 'alert' : 'status'}><span className={styles.kicker}>NEIGHBOURHOOD DETAILS</span><h2>{error ? 'Could not load this selection' : loadError ? 'Waiting for published data' : viewSelection && !hasCensus ? `No Census housing data for ${year}` : 'Loading housing data…'}</h2><p>{error || loadError || (viewSelection && !hasCensus ? 'Choose a marked Census year to view neighbourhood data.' : 'Finding the selected Census period and its sources.')}</p>{error && <button className={styles.secondaryButton} onClick={() => setSelection(s => s ? { ...s } : null)}>Try again</button>}</div></aside>}
+      {!hideDetails && (
+        profile ? acrossTime
+          ? <AcrossTimePanel key={profile.geography.id} profile={profile} onCompare={addSelected} onAskTeacher={openTeacher} saved={isSaved} limitReached={saved.length >= 5} />
+          : <NeighbourhoodDetailsPanel profile={profile} catalog={catalog} saved={isSaved} limitReached={saved.length >= 5} onCompare={addSelected} onAskTeacher={openTeacher} />
+          : <aside className={styles.detailsPanel}>
+              <div className={styles.panelScroll} role={error ? 'alert' : 'status'}>
+                <span className={styles.kicker}>NEIGHBOURHOOD DETAILS</span>
+                <h2>{error ? 'Could not load this selection' : loadError ? 'Waiting for published data' : 'Loading housing data…'}</h2>
+                <p>{error || loadError || 'Finding the selected Census period and its sources.'}</p>
+                {error && <button className={styles.secondaryButton} onClick={() => setSelection(s => s ? { ...s } : null)}>Try again</button>}
+              </div>
+            </aside>
+      )}
     </main>
 
   </div>;
