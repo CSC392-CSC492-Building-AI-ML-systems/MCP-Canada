@@ -7,7 +7,7 @@ import type { Trip, TripState } from "./commutes";
 /** Caption under a trip row heading: how the times were found, or why they are missing. */
 export function tripNote(trip: Trip, state: TripState): string {
   switch (state.status) {
-    case "no-destination": return `Choose an address for ${DESTINATION_LABELS[trip].toLowerCase()} in your profile`;
+    case "no-destination": return `Choose a suggested address for ${DESTINATION_LABELS[trip].toLowerCase()} in your profile to calculate travel times`;
     case "loading": return "Calculating travel times…";
     case "error": return state.message;
     case "ready": {
