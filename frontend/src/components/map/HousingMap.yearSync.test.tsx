@@ -47,9 +47,9 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-async function showYear(year: number, hasCensus = true) {
+async function showYear(year: number, hasCensus = true, overlays: { placesExpanded?: boolean; onCollapsePlaces?: () => void } = {}) {
   await act(async () => {
-    root.render(createElement(HousingMap, { selection: { boundarySetId: "toronto-158", geographyId: "n1", year }, timelineYear: year, hasCensus, onSelectionChange: () => {} }));
+    root.render(createElement(HousingMap, { selection: { boundarySetId: "toronto-158", geographyId: "n1", year }, timelineYear: year, hasCensus, onSelectionChange: () => {}, ...overlays }));
   });
 }
 const latest = () => seen.shading.at(-1);
@@ -114,4 +114,33 @@ it("allows one imagery or overlay selection at a time and falls back for a missi
   expect(seen.aerial).toBeUndefined();
   expect(layers[aerialIndex].querySelector("input")!.checked).toBe(false);
   expect(latest()?.values).toEqual({ n1: 20210 });
+});
+
+it("keeps the legend collapsed while the places card is open on a narrow map", async () => {
+  const collapsePlaces = vi.fn();
+  await showYear(2021, true, { placesExpanded: true, onCollapsePlaces: collapsePlaces });
+  const toggle = container.querySelector<HTMLButtonElement>('[aria-label="Map legend"] button')!;
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(legend()).not.toContain("Population, 2021");
+
+  await act(async () => toggle.click());
+  expect(collapsePlaces).toHaveBeenCalledTimes(1);
+  await showYear(2021);
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(legend()).toContain("Population, 2021");
+});
+
+it("reopens the legend after a layer changes", async () => {
+  await showYear(2021);
+  const toggle = () => container.querySelector<HTMLButtonElement>('[aria-label="Map legend"] button')!;
+  await act(async () => toggle().click());
+  expect(toggle().getAttribute("aria-expanded")).toBe("false");
+
+  await act(async () => container.querySelector<HTMLButtonElement>("button[aria-controls]")!.click());
+  const aerial = [...container.querySelectorAll<HTMLLabelElement>('[aria-label="Map layers"] label')]
+    .find(label => label.textContent?.startsWith("Aerial imagery"))!;
+  await act(async () => aerial.querySelector("input")!.click());
+
+  expect(toggle().getAttribute("aria-expanded")).toBe("true");
+  expect(legend()).toContain("2021 · Aerial imagery");
 });

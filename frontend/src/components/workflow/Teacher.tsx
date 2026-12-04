@@ -5,6 +5,7 @@ import type { NeighbourhoodProfile } from "../explorer/types";
 import { measuredNumber, money } from "../explorer/NeighbourhoodDetailsPanel";
 import type { ScreenScore } from "./scoring";
 import styles from "./workflow.module.css";
+import { TeacherLauncher } from "./TeacherLauncher";
 /** What is on screen. `match_scores` is sent to the teacher as shown, so it quotes rather than recomputes. */
 export type TeachingContext = { title: string; match_scores?: ScreenScore[]; profiles: NeighbourhoodProfile[] } | null;
 type TeacherSource = { title: string; url: string };
@@ -57,16 +58,18 @@ export function TeacherProvider({ children }: { children: ReactNode }) {
     setMessages(previous => previous.map(m => m.id === id ? { ...m, ...update } : m));
   }
   const clearChat = useCallback(() => setMessages([]), []);
-  const pathname = usePathname();
+  const pathname = usePathname()?.replace(/\/$/, "") ?? "";
   const openTeacher = useCallback(() => setOpen(true), []);
-  const isMap = ["/housing", "/housing/saved", "/housing/recommended", "/housing/across-time"].includes(pathname?.replace(/\/$/, "") ?? "");
+  const isMapView = ["/housing/saved", "/housing/recommended", "/housing/across-time"].includes(pathname);
+  const hideLauncher = pathname === "/housing" || pathname === "/housing/personalize"
+    || pathname.startsWith("/housing/compare") || (isMapView && !!context);
   const panel = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (open && !panel.current?.open) panel.current?.showModal();
     if (!open && panel.current?.open) panel.current?.close();
   }, [open]);
   return <TeacherContext.Provider value={{ context, setContext, openTeacher, scores, setScores, messages, busy, ask, clearChat }}>{children}
-    {!pathname?.startsWith("/housing/compare") && !(isMap && context) && <button type="button" className={styles.teacherLauncher} onClick={openTeacher}>✦ Ask the AI teacher</button>}
+    <TeacherLauncher hidden={hideLauncher} onOpen={openTeacher} />
     <dialog ref={panel} className={styles.teacherDialog} onCancel={() => setOpen(false)} onClose={() => setOpen(false)} aria-label="Your history teacher"><TeacherPanel onClose={() => setOpen(false)} /></dialog>
   </TeacherContext.Provider>;
 }
@@ -119,7 +122,15 @@ export function TeacherPanel({ onClose }: { onClose?: () => void }) {
     <div className={styles.teacherLog} ref={log} role="log" aria-live="polite"><div className={styles.answer}>Let’s read the data together. Ask about Census periods, missing information, housing benchmarks or recommendation tradeoffs.</div>{messages.map(message => <div key={message.id}><p className={styles.question}>{message.question}{message.page && <span className={styles.askedOn}>Asked on: {message.page}</span>}</p><div className={styles.answer} aria-busy={message.status === "pending"}><p>{message.answer}</p>{message.status === "fallback" && <p className={styles.teacherNotice}>The AI teacher is unavailable, so this is a prepared explanation.</p>}{message.sources.map(source => <a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.title} ↗</a>)}{(message.status === "fallback" || message.usedScreen) && message.screenSources.filter(source => !message.sources.some(s => s.url === source.url)).map(source => <a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.title} ↗</a>)}</div></div>)}</div>
     <form className={styles.teacherForm} onSubmit={event => { event.preventDefault(); ask(question); }}>
       <div className={styles.prompts}>{["Explain these Census values", "How do data gaps affect comparisons?", "What historical evidence should I look for?"].map(prompt => <button type="button" key={prompt} onClick={() => ask(prompt)}>{prompt}</button>)}</div>
-      <label className={styles.srOnly} htmlFor={onClose ? "teacher-dialog-question" : "teacher-question"}>Ask about the data</label><textarea id={onClose ? "teacher-dialog-question" : "teacher-question"} maxLength={1000} rows={2} value={question} onChange={event => setQuestion(event.target.value)} placeholder="Ask about the data…" required /><button type="submit" className={styles.primary} disabled={busy}>{busy ? "Thinking…" : "Send"}</button>
+      <label className={styles.srOnly} htmlFor={onClose ? "teacher-dialog-question" : "teacher-question"}>Ask about the data</label>
+      <textarea id={onClose ? "teacher-dialog-question" : "teacher-question"} maxLength={1000} rows={2}
+        value={question} onChange={event => setQuestion(event.target.value)} placeholder="Ask about the data…" required
+        onKeyDown={event => {
+          if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          if (!event.repeat && !busy && question.trim()) event.currentTarget.form?.requestSubmit();
+        }} />
+      <button type="submit" className={styles.primary} disabled={busy}>{busy ? "Thinking…" : "Send"}</button>
     </form>
   </aside>;
 }

@@ -12,7 +12,7 @@ export type LayerGroup = { title: string; items: LayerItem[]; counted?: boolean 
 
 /** One "Layers" button that opens grouped checkboxes, instead of a row of chips over the map.
  * Closes on Escape (returning focus to the button) or a click outside. */
-export function LayersPanel({ groups }: { groups: LayerGroup[] }) {
+export function LayersPanel({ groups, onLayerChange }: { groups: LayerGroup[]; onLayerChange?: () => void }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -35,7 +35,7 @@ export function LayersPanel({ groups }: { groups: LayerGroup[] }) {
       {groups.map((group) => <fieldset key={group.title}>
         <legend>{group.title}</legend>
         {group.items.map((item) => <label key={item.id} className={item.disabled ? styles.layerDisabled : undefined}>
-          <input type="checkbox" checked={item.checked && !item.disabled} disabled={item.disabled} onChange={item.onChange} />
+          <input type="checkbox" checked={item.checked && !item.disabled} disabled={item.disabled} onChange={() => { item.onChange(); onLayerChange?.(); }} />
           {item.swatch && <span className={styles.layerSwatch} style={{ background: item.swatch }} aria-hidden="true" />}
           <span><span className={styles.layerLabel}>{item.label}</span>{item.hint && <span className={styles.layerHint}>{item.hint}</span>}</span>
         </label>)}

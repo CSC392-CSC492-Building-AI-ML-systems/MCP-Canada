@@ -387,27 +387,31 @@ export default function MapView({ selected, boundaries, selectedGeographyId, onG
         setFlat(next);
         mapRef.current?.easeTo({ pitch: next ? 0 : 60, duration: 600 });
       }}>{flat ? "3D" : "2D"}</button>
-      {historicalPhotoGroups?.length === 0 && <button type="button" className={styles.photoCoverage} onClick={() => {
-        flatRef.current = true;
-        setFlat(true);
-        mapRef.current?.fitBounds(
-          [[TORONTO_BBOX[0], TORONTO_BBOX[1]], [TORONTO_BBOX[2], TORONTO_BBOX[3]]],
-          { padding: 36, bearing: 0, pitch: 0, duration: 450 },
-        );
-      }}>Search all Toronto</button>}
-      {!!historicalPhotoGroups?.length && <button type="button" className={styles.photoCoverage} onClick={() => {
-        const map = mapRef.current;
-        if (!map) return;
-        if (historicalPhotoGroups.length === 1) {
-          map.easeTo({ center: historicalPhotoGroups[0][0].coordinates, zoom: 14, duration: 450 });
-          return;
-        }
-        const bounds = new mapboxgl.LngLatBounds();
-        for (const [photo] of historicalPhotoGroups) bounds.extend(photo.coordinates);
-        map.fitBounds(bounds, {
-          padding: 86, maxZoom: 14, duration: 450, bearing: map.getBearing(), pitch: map.getPitch(),
-        });
-      }}>Show photo locations</button>}
+      {historicalPhotoGroups && <button type="button"
+        aria-label={historicalPhotoGroups.length ? "Show photo locations" : "Search all Toronto for photos"}
+        title={historicalPhotoGroups.length ? "Show photo locations" : "Search all Toronto for photos"}
+        onClick={() => {
+          const map = mapRef.current;
+          if (!map) return;
+          if (!historicalPhotoGroups.length) {
+            flatRef.current = true;
+            setFlat(true);
+            map.fitBounds(
+              [[TORONTO_BBOX[0], TORONTO_BBOX[1]], [TORONTO_BBOX[2], TORONTO_BBOX[3]]],
+              { padding: 36, bearing: 0, pitch: 0, duration: 450 },
+            );
+            return;
+          }
+          if (historicalPhotoGroups.length === 1) {
+            map.easeTo({ center: historicalPhotoGroups[0][0].coordinates, zoom: 14, duration: 450 });
+            return;
+          }
+          const bounds = new mapboxgl.LngLatBounds();
+          for (const [photo] of historicalPhotoGroups) bounds.extend(photo.coordinates);
+          map.fitBounds(bounds, {
+            padding: 86, maxZoom: 14, duration: 450, bearing: map.getBearing(), pitch: map.getPitch(),
+          });
+        }}><span className={styles.cameraIcon} aria-hidden="true" /></button>}
     </div>}
   </div>;
 }

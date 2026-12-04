@@ -48,11 +48,17 @@ export function RentalContext({ catalog }: { catalog: Catalog | null | undefined
   const benchmark = current?.benchmark;
   return <section className={styles.panelSection} aria-labelledby="rental-market-title">
     <h2 id="rental-market-title">Regional rent by bedroom</h2>
-    <label htmlFor="rental-bedrooms">Apartment size </label>
-    <select id="rental-bedrooms" value={bedrooms} onChange={e => setBedrooms(e.target.value)}>
-      <option value="studio">Studio</option><option value="1">1 bedroom</option>
-      <option value="2">2 bedrooms</option><option value="3plus">3+ bedrooms</option>
-    </select>
+    <div className={styles.rentalBedroomField}>
+      <label htmlFor="rental-bedrooms">Apartment size</label>
+      <div className={styles.rentalBedroomSelect}>
+        <select id="rental-bedrooms" value={bedrooms} onChange={e => setBedrooms(e.target.value)}>
+          <option value="studio">Studio</option>
+          <option value="1">1 bedroom</option>
+          <option value="2">2 bedrooms</option>
+          <option value="3plus">3+ bedrooms</option>
+        </select>
+      </div>
+    </div>
     <div aria-live="polite">{!catalog ? <p>Rental catalogue unavailable.</p>
       : !current ? <p>Loading CMHC rental context…</p>
       : benchmark ? <>

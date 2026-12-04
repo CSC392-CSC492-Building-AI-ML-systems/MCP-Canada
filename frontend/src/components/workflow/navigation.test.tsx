@@ -12,7 +12,7 @@ it("offers the two workflow branches from the choice page", () => {
   expect(html).toMatch(/href="\/housing\/profile\/?"/);
   expect(html).toMatch(/href="\/housing\/?"/);
   expect(html).toContain("Fill out my preferences");
-  expect(html).toContain("Skip for now");
+  expect(html).toMatch(/href="\/housing\/?">Open the historical map/);
 });
 it("profile waits for saved preferences before mounting its autosaving form", () => {
   const html = renderToStaticMarkup(createElement(ProfilePage));
@@ -27,9 +27,9 @@ it("comparison navigation leads back to the map and the editable profile", () =>
   expect(html).toContain('aria-current="page"');
 });
 
-it("landing starts at the choice page instead of bypassing the two workflows", () => {
+it("landing opens the historical map directly and keeps the recommendations path", () => {
   const html = renderToStaticMarkup(createElement(HomePage));
   expect(html).toMatch(/href="\/housing\/personalize\/?"/);
-  expect(html).toContain("Open 3D Map Explorer");
+  expect(html).toMatch(/<a[^>]*href="\/housing\/?">Open the historical map/);
   expect(html).not.toContain("coming next");
 });

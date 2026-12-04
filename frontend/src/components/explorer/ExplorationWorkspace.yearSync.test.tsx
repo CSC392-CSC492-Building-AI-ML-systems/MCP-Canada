@@ -5,10 +5,11 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { PROFILE_KEY, SAVED_KEY } from "../workflow/state";
 import type { BoundarySet, ExplorationSelection, NeighbourhoodProfile } from "./types";
 
 // One router for the whole run, as in Next.js; a new one per render would re-run the workspace's loading effect.
-const router = vi.hoisted(() => ({ push: () => {}, replace: () => {} }));
+const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 // The real panel fetches scores, commutes and nearby places; only the profile it is given matters here.
 vi.mock("./NeighbourhoodDetailsPanel", async (importOriginal) => ({
@@ -18,6 +19,8 @@ vi.mock("./NeighbourhoodDetailsPanel", async (importOriginal) => ({
 }));
 const data = vi.hoisted(() => ({ loadWorkspaceData: vi.fn(), loadProfile: vi.fn() }));
 vi.mock("./data", () => data);
+const loadRecommendations = vi.hoisted(() => vi.fn());
+vi.mock("../workflow/recommendation-data", () => ({ loadRecommendations }));
 
 vi.mock("@/lib/boundaries", () => ({
   loadBoundaries: async (set: string) => set,
@@ -55,16 +58,18 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  localStorage.removeItem(SAVED_KEY);
+  sessionStorage.removeItem(PROFILE_KEY);
   vi.clearAllMocks();
 });
 
 async function renderWorkspace() {
   await act(async () => {
     root.render(createElement(ExplorationWorkspace, {
-      renderMap: (selection, onChange) => {
+      renderMap: (selection, onChange, { placesOverlay }) => {
         mapSelections.push(selection);
         changeFromMap = onChange;
-        return createElement("div", { "data-testid": "map" }, selection ? `${selection.geographyId} ${selection.year}` : "no selection");
+        return createElement("div", null, createElement("div", { "data-testid": "map" }, selection ? `${selection.geographyId} ${selection.year}` : "no selection"), placesOverlay);
       },
     }));
   });
@@ -123,12 +128,13 @@ it("never shows an earlier year's data after a slow response arrives late", asyn
   expect(text("panel")).toBe("Annex 2011");
 });
 
-it("clears Census data in a photo-only year and preserves the year when the map selection changes", async () => {
+it("hides the details panel in a photo-only year and preserves the year when the map selection changes", async () => {
   await renderWorkspace();
   await click(yearButton(2000));
   expect(text("map")).toBe("n1 2000");
   expect(text("panel")).toBeUndefined();
-  expect(container.textContent).toContain("No Census housing data for 2000");
+  expect(container.querySelector("#explorer-details-content")).toBeNull();
+  expect(container.querySelector('[aria-label="Resize neighbourhood details panel"]')).toBeNull();
   expect(data.loadProfile).toHaveBeenCalledTimes(1);
   await act(async () => changeFromMap({ boundarySetId: "toronto-158", geographyId: "n2", year: 2000 }));
   expect(text("map")).toBe("n2 2000");
@@ -149,4 +155,122 @@ it("automatically uses historical boundaries before 2021 and current boundaries 
   expect(text("panel")).toBe("Annex 2001");
   await click(yearButton(2021));
   expect(mapSelections.at(-1)).toEqual({ boundarySetId: "toronto-158", geographyId: "n1", year: 2021 });
+});
+
+it("resizes neighbourhood details with the keyboard", async () => {
+  await renderWorkspace();
+  const workspace = container.querySelector("main")!;
+  const handle = workspace.querySelector('[aria-label="Resize neighbourhood details panel"]')!;
+  await act(async () => handle.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true })));
+  expect(workspace.style.getPropertyValue("--requested-details-width")).toBe("240px");
+});
+
+it("opens the saved overlay inside the map and previews places without committing the selection", async () => {
+  localStorage.setItem(SAVED_KEY, JSON.stringify([{ id: "n2", name: "Casa Loma", year: 2021, boundary: "toronto-158" }]));
+  await renderWorkspace();
+  await click(container.querySelector('[aria-label="Expand saved places, 1 saved"]')!);
+  const mapArea = container.querySelector('[aria-label="Shared exploration map area"]')!;
+  const list = mapArea.querySelector('[aria-label="Saved places"]')!;
+  const place = list.querySelector('li [aria-pressed="false"]')!;
+  // React's onMouseEnter is dispatched from mouseover.
+  vi.useFakeTimers();
+  try {
+    await act(async () => place.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
+    expect(text("map")).toBe("n1 2021");
+    await act(async () => vi.advanceTimersByTime(180));
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(place.getAttribute("aria-pressed")).toBe("false");
+  expect(text("map")).toBe("n2 2021");
+  expect(text("panel")).toBe("Casa Loma 2021");
+
+  await click(list.querySelector('[aria-label="Collapse places list"]')!);
+  expect(text("map")).toBe("n1 2021");
+  expect(text("panel")).toBe("Annex 2021");
+  expect(mapArea.querySelector('[aria-label="Expand saved places, 1 saved"]')).not.toBeNull();
+});
+
+it("drags the right divider toward the map and stops resizing after release", async () => {
+  await renderWorkspace();
+  const workspace = container.querySelector("main")!;
+  const details = workspace.querySelector("#explorer-details-content")!.parentElement!;
+  vi.spyOn(details, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ width: 320 }));
+  const handle = workspace.querySelector<HTMLDivElement>('[aria-label="Resize neighbourhood details panel"]')!;
+  handle.setPointerCapture = vi.fn();
+
+  async function pointer(type: string, clientX: number) {
+    const event = new MouseEvent(type, { bubbles: true, clientX });
+    Object.defineProperties(event, {
+      pointerId: { value: 1 },
+      isPrimary: { value: true },
+    });
+    await act(async () => handle.dispatchEvent(event));
+  }
+
+  await pointer("pointerdown", 700);
+  await pointer("pointermove", 660);
+  expect(workspace.style.getPropertyValue("--requested-details-width")).toBe("360px");
+  await pointer("pointerup", 660);
+  await pointer("pointermove", 640);
+  expect(workspace.style.getPropertyValue("--requested-details-width")).toBe("360px");
+});
+
+it("collapses and reopens details independently of the selected year", async () => {
+  await renderWorkspace();
+  const toggle = () => container.querySelector<HTMLButtonElement>('[aria-controls="explorer-details-content"]')!;
+  const details = () => container.querySelector<HTMLElement>("#explorer-details-content");
+
+  await click(toggle());
+  expect(toggle().getAttribute("aria-expanded")).toBe("false");
+  expect(details()?.hidden).toBe(true);
+  expect(container.querySelector('[aria-label="Resize neighbourhood details panel"]')).toBeNull();
+
+  await click(yearButton(2000));
+  expect(details()).toBeNull();
+  await click(yearButton(2006));
+  expect(details()?.hidden).toBe(true);
+
+  await click(toggle());
+  expect(details()?.hidden).toBe(false);
+  expect(text("panel")).toBe("Annex 2006");
+});
+
+it("switches to recommendations in place and keeps the current map while they load", async () => {
+  sessionStorage.setItem(PROFILE_KEY, JSON.stringify({
+    version: 1, income: "", rent: "2000", mode: "Transit", work: "", school: "", trip: 30,
+    priorities: [], weights: [3, 3, 3, 3, 3, 3], interests: [], notes: "",
+  }));
+  let finish!: (result: { places: { id: string; name: string; year: number; boundary: string }[]; notice: string }) => void;
+  loadRecommendations.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  await renderWorkspace();
+  await click(yearButton(2006));
+  await click(container.querySelector('[aria-label^="Expand saved places"]')!);
+  const tab = (label: string) => [...container.querySelectorAll<HTMLButtonElement>('[aria-label="Places list"] button')]
+    .find(button => button.textContent?.startsWith(label))!;
+  const map = container.querySelector('[data-testid="map"]');
+  await click(tab("Recommended"));
+  expect(container.textContent).toContain("Finding neighbourhoods…");
+  expect(text("map")).toBe("n1 2006");
+  expect(text("panel")).toBe("Annex 2006");
+  await click(tab("Saved"));
+  await click(tab("Recommended"));
+  expect(loadRecommendations).toHaveBeenCalledTimes(1);
+  await act(async () => finish({ places: [{ id: "n2", name: "Casa Loma", year: 2021, boundary: "toronto-158" }], notice: "Recommendations ready" }));
+  expect(tab("Recommended").getAttribute("aria-pressed")).toBe("true");
+  expect(container.querySelector('[aria-label="Recommended places"]')?.textContent).toContain("Casa Loma");
+  expect(container.querySelector('[data-testid="map"]')).toBe(map);
+  expect(text("panel")).toBe("Annex 2006");
+  expect(data.loadWorkspaceData).toHaveBeenCalledTimes(1);
+  expect(router.push).not.toHaveBeenCalled();
+  expect(router.replace).not.toHaveBeenCalled();
+});
+
+it("adds the selected place to compare from the map dock", async () => {
+  await renderWorkspace();
+  const button = [...container.querySelectorAll<HTMLButtonElement>("button")].find(item => item.textContent?.trim() === "Add to compare")!;
+  await click(button);
+  expect(button.textContent).toContain("Added to compare");
+  expect(button.disabled).toBe(true);
+  expect(container.querySelector('[aria-label="Saved places"]')?.textContent).toContain("Annex");
 });

@@ -7,16 +7,16 @@ const saved: ExplorerPlace[] = [{ id: "toronto-158-1", name: "Test neighbourhood
 function render(mode: SidebarMode, recommended: ExplorerPlace[] = []) {
   return renderToStaticMarkup(createElement(PlacesSidebar, { mode, saved, recommended, onModeChange: () => {}, onSelect: () => {}, onPreview: () => {}, onRemove: () => {}, onCompare: () => {}, notice: "" }));
 }
-it("02A exposes a collapsed rail with the actual saved count", () => {
+it("02A exposes a collapsed pill with the actual saved count", () => {
   const html = render("collapsed");
-  expect(html).toContain("Expand saved places");
+  expect(html).toContain("Expand saved places, 1 saved");
   expect(html).toContain('aria-expanded="false"');
   expect(html).not.toContain("Test neighbourhood");
 });
 it("02B1 lists persisted places and does not invent match scores", () => {
   const html = render("saved");
   expect(html).toContain("Test neighbourhood");
-  expect(html).toContain("Match score unavailable");
+  expect(html).not.toContain("Match score");
   expect(html).toContain("Remove Test neighbourhood 2021");
 });
 it("02B2 renders supplied recommendations with their summaries", () => {
