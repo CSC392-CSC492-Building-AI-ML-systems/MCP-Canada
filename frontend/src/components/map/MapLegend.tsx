@@ -23,11 +23,19 @@ export function BandKey({ labels, colors, noData, noDataLabel, selected }: {
 }
 
 /** One legend in the map's corner for every active layer, which the viewer can collapse. */
-export function MapLegend({ sections }: { sections: LegendSection[] }) {
-  const [open, setOpen] = useState(true);
+export function MapLegend({ sections, blocked, onRequestOpen }: {
+  sections: LegendSection[];
+  blocked?: boolean;
+  onRequestOpen?: () => void;
+}) {
+  const [expanded, setExpanded] = useState(true);
+  const open = expanded && !blocked;
   if (!sections.length) return null;
   return <section className={`${styles.legend} ${open ? "" : styles.legendClosed}`} aria-label="Map legend">
-    <button type="button" className={styles.legendToggle} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+    <button type="button" className={styles.legendToggle} aria-expanded={open} onClick={() => {
+      if (blocked) onRequestOpen?.();
+      setExpanded(!open);
+    }}>
       {open ? "Hide legend" : `Legend (${sections.length})`}<span aria-hidden="true">{open ? "▾" : "▸"}</span>
     </button>
     {open && <div className={styles.legendBody} aria-live="polite">

@@ -48,10 +48,42 @@
 .photoPopup a { display: inline-block; color: #295738; }
 .photoPopup article div { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-top: 6px; }
 .historyNotice { position: absolute; top: 120px; left: 20px; max-width: 240px; padding: 8px; border-radius: 8px; background: #fbfbf9; color: #5d4a2e; font-size: 12px; }
-.controls .photoCoverage { width: min(104px, 28cqw); padding: 3px 7px; font: 600 11px/1.2 system-ui, sans-serif; }
+.cameraIcon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 14px;
+  margin-top: 2px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+}
+.cameraIcon::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 4px;
+  right: 4px;
+  height: 3px;
+  border: 1.5px solid currentColor;
+  border-bottom: 0;
+  border-radius: 2px 2px 0 0;
+}
+.cameraIcon::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
 .historyNotice button { display: block; margin-top: 4px; color: #295738; }
 .photoDismiss { display: block; margin: 5px 0 0 auto; padding: 3px 8px; border: 1px solid #cccfc4; border-radius: 5px; background: #fbfbf9; color: #1a1f1c; cursor: pointer; }
 @media (pointer: coarse) {
   .photoPopup article { max-height: 33cqh; }
   .photoDismiss { min-height: 36px; }
+}
+
+/* Keep the navigation controls below the full-width search field on narrow maps. */
+@container (max-width: 480px) {
+  .controls { top: 72px; right: 12px; gap: 6px; }
 }

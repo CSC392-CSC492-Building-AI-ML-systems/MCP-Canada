@@ -49,17 +49,8 @@
 .stepTop { margin-bottom:10px; color:#cfac5d; font-size:11px; font-weight:700; }
 .steps h3 { margin-bottom:10px; font-size:20px; font-weight:600; }
 .steps article p { max-width:350px; color:#e1e8dc; font-size:14px; line-height:1.5; }
-.discover { padding:40px max(32px,calc((100% - 1296px)/2)) 48px; background:#e6ecdd; }
-.discoverHeading h2 { font-size:36px; color:var(--green); margin:16px 0 12px; font-weight:700; letter-spacing:-.025em; }
-.discoverHeading > p:last-child { color:var(--green); font-size:16px; line-height:1.5; }
-.discoveryCards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:36px; margin-top:42px; }
-.discoveryCards article { min-height:225px; display:flex; flex-direction:column; padding:22px 20px; background:var(--paper); border:1px solid var(--line); border-radius:14px; }
-.cardKicker { font-size:10px; color:var(--ink); font-weight:700; }
-.discoveryCards h3 { font-size:21px; margin:18px 0; }
-.discoveryCards article > p:last-of-type { font-size:14px; line-height:1.5; }
-.discoveryCards article > a { margin-top:auto; padding-top:20px; color:var(--ink); font-size:14px; font-weight:700; text-decoration:none; }
-@media(max-width:1000px) { .header { padding:0 32px; } .brand { font-size:14px; } .header nav { gap:16px; } .hero { gap:32px; padding:40px 32px; } .hero h1 { font-size:44px; } .previewCard { min-height:490px; } .previewStage { height:360px; } .steps { gap:30px; } .discoveryCards { gap:20px; } }
-@media(max-width:720px) { .header { height:auto; min-height:88px; padding:18px 20px; flex-wrap:wrap; gap:14px; } .header nav { gap:18px; } .header nav a { font-size:12px; } .header nav a.profileLink { width:36px; height:36px; } .hero { grid-template-columns:1fr; padding:32px 20px; gap:32px; } .hero h1 { font-size:46px; } .description { font-size:15px; } .previewCard { min-height:440px; padding:0 14px 14px; } .previewStage { height:320px; } .howItWorks,.discover { padding:32px 20px; } .steps,.discoveryCards { grid-template-columns:1fr; gap:24px; } .steps article p { max-width:none; } .discoverHeading h2 { font-size:30px; } .discoveryCards { margin-top:24px; } .discoveryCards article { min-height:210px; } .previewHeader { font-size:12px; } }
+@media(max-width:1000px) { .header { padding:0 32px; } .brand { font-size:14px; } .header nav { gap:16px; } .hero { gap:32px; padding:40px 32px; } .hero h1 { font-size:44px; } .previewCard { min-height:490px; } .previewStage { height:360px; } .steps { gap:30px; } }
+@media(max-width:720px) { .header { height:auto; min-height:88px; padding:18px 20px; flex-wrap:wrap; gap:14px; } .header nav { gap:18px; } .header nav a { font-size:12px; } .header nav a.profileLink { width:36px; height:36px; } .hero { grid-template-columns:1fr; padding:32px 20px; gap:32px; } .hero h1 { font-size:46px; } .description { font-size:15px; } .previewCard { min-height:440px; padding:0 14px 14px; } .previewStage { height:320px; } .howItWorks { padding:32px 20px; } .steps { grid-template-columns:1fr; gap:24px; } .steps article p { max-width:none; } .previewHeader { font-size:12px; } }
 @media(prefers-reduced-motion:reduce) { .home * { scroll-behavior:auto; transition:none; } }
 .searchCard { max-width:500px; padding:16px; border:1px solid var(--line); border-radius:12px; background:var(--paper); }
 .searchArea {position:relative;}

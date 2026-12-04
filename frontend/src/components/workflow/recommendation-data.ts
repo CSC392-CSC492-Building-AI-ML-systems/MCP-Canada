@@ -3,7 +3,7 @@ import type { NeighbourhoodProfile } from "../explorer/types";
 import { isTravelMode } from "@/lib/routing";
 import { commuteTimesCached, neighbourhoodOrigins } from "./commutes";
 import { loadComparisonExtras, type ComparisonExtras } from "./comparison-extras";
-import type { CostRow } from "./recommendations";
+import { costById, rankByMatch, type Candidate, type CostRow } from "./recommendations";
 import type { Trips } from "./scoring";
 import type { SearchProfile } from "./state";
 
@@ -64,4 +64,31 @@ export async function loadTripTimes(ids: string[], profile: SearchProfile, signa
     }
   }
   return result;
+}
+
+export async function loadRecommendations(catalog: Catalog, profile: SearchProfile, signal: AbortSignal) {
+  const [rows, extras] = await Promise.all([loadCostRows(catalog, signal), loadAllExtras(catalog, signal)]);
+  const costs = costById(rows);
+  const candidates: Candidate[] = catalog.geographies.filter(g => g.geography_set_id === "toronto-158")
+    .map(g => ({ id: g.id, name: g.name, cost: costs.get(g.id) ?? null, extras: extras.byPlace[g.id] }));
+  // Travel times cost one routing request per 10 places, so rank every place without them first,
+  // then fetch times for the 20 best and rank those again with their trips included.
+  let places = rankByMatch(candidates, profile, profile.workPoint || profile.schoolPoint ? 20 : 5);
+  let tripNote = "";
+  if (profile.workPoint || profile.schoolPoint) {
+    try {
+      const trips = await loadTripTimes(places.map(p => p.id), profile, signal);
+      places = rankByMatch(candidates.filter(c => trips[c.id]).map(c => ({ ...c, trips: trips[c.id] })), profile);
+      tripNote = " Travel times were checked for the 20 best matches before trips, then ranked again with them.";
+    } catch (e) {
+      signal.throwIfAborted();
+      places = places.slice(0, 5);
+      tripNote = ` Travel times could not be loaded (${e instanceof Error ? e.message : "routing unavailable"}), so trips are left out of these scores.`;
+    }
+  }
+  // The list keeps only what the sidebar shows; each panel rebuilds the full breakdown itself.
+  const listed = places.map(({ id, name, year, boundary, score, summary }) => ({ id, name, year, boundary, score, summary }));
+  return { places: listed, notice: places.length
+    ? `Scores use your profile weights and the factors with available data. Select a place to see its score breakdown. Rent uses the 2021 Census median.${tripNote}`
+    : "No neighbourhood could be scored: none of the factors you weighted have data. Raise a weight in your profile, or explore the map directly." };
 }

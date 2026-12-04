@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useEffect, useRef, type ReactNode } from "react";
 import styles from "./explorer.module.css";
 
 export type ExplorerPlace = {
@@ -9,43 +10,76 @@ export type ExplorerPlace = {
 export type SidebarMode = "collapsed" | "saved" | "recommended";
 
 /* eslint-disable @next/next/no-img-element -- fixed-size local Figma SVG assets */
-export function PlacesSidebar({ mode, onModeChange, saved, recommended, selectedId, onSelect, onPreview, onRemove, onCompare, notice }: {
+export function PlacesSidebar({ mode, onModeChange, saved, recommended, selectedId, onSelect, onPreview, onRemove, onCompare, notice, rankingNote }: {
   mode: SidebarMode; onModeChange: (mode: SidebarMode) => void;
   saved: ExplorerPlace[]; recommended: ExplorerPlace[]; selectedId?: string;
   onSelect: (place: ExplorerPlace) => void; onPreview: (place: ExplorerPlace | null) => void;
-  onRemove: (place: ExplorerPlace) => void; onCompare: (places: ExplorerPlace[]) => void; notice: string;
+  onRemove: (place: ExplorerPlace) => void; onCompare: (places: ExplorerPlace[]) => void; notice: ReactNode; rankingNote?: string;
 }) {
-  if (mode === "collapsed") return <aside className={styles.savedRail} aria-label="Saved places">
-    <button type="button" aria-label="Expand saved places" aria-expanded={false} onClick={() => onModeChange("saved")}>
-      <img src="/icons/explorer/bookmark.svg" width={24} height={24} alt="" />
-      <span className={styles.railCount}>{saved.length}</span><span>SAVED</span>
-      <img src="/icons/explorer/expand.svg" width={24} height={24} alt="" />
-    </button>
-  </aside>;
+  const focusAfterToggle = useRef(false);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const cancelHover = () => clearTimeout(hoverTimer.current);
+  useEffect(() => () => clearTimeout(hoverTimer.current), [mode]);
+
+  function previewOnHover(place: ExplorerPlace) {
+    cancelHover();
+    hoverTimer.current = setTimeout(() => onPreview(place), 180);
+  }
+  function clearPreview() {
+    cancelHover();
+    onPreview(null);
+  }
+
+  function toggleList(nextMode: SidebarMode) {
+    focusAfterToggle.current = true;
+    onModeChange(nextMode);
+  }
+  function focusToggle(button: HTMLButtonElement | null) {
+    if (!button || !focusAfterToggle.current) return;
+    focusAfterToggle.current = false;
+    button.focus();
+  }
+
+  if (mode === "collapsed") return <button ref={focusToggle} type="button" className={styles.savedPill}
+    aria-label={`Expand saved places, ${saved.length} saved`} aria-expanded={false} onClick={() => toggleList("saved")}>
+    <img src="/icons/explorer/bookmark.svg" width={16} height={16} alt="" />
+    <span className={styles.savedCountBadge}>{saved.length}</span>
+    <span className={styles.savedPillLabel}>Saved</span>
+    <img src="/icons/explorer/expand.svg" width={18} height={18} alt="" />
+  </button>;
   const recommendations = mode === "recommended";
   const places = (recommendations ? recommended : saved).slice(0, 5);
   return <aside className={styles.placesSidebar} aria-label={recommendations ? "Recommended places" : "Saved places"}>
-    <div className={styles.placesScroll}>
-      <p className={styles.kicker}>YOUR COMPARISON LIST</p>
-      <div className={styles.sidebarHeading}><h2>{recommendations ? "Recommended places" : "Saved places"}</h2>
-        <button type="button" aria-label="Collapse places sidebar" aria-expanded={true} onClick={() => onModeChange("collapsed")}><img src="/icons/explorer/collapse.svg" width={20} height={20} alt="" /></button>
+    <div className={styles.placesHeader}>
+      <div className={styles.placesHeaderTop}>
+        <h2>{recommendations ? "Recommended places" : "Saved places"}</h2>
+        <button ref={focusToggle} type="button" className={styles.sidebarCollapse} aria-label="Collapse places list" aria-expanded={true}
+          onClick={() => toggleList("collapsed")}><img src="/icons/explorer/collapse.svg" width={16} height={16} alt="" /></button>
       </div>
       <div className={styles.sidebarTabs} role="group" aria-label="Places list">
         <button type="button" aria-pressed={!recommendations} onClick={() => onModeChange("saved")}>Saved · {saved.length}</button>
         <button type="button" aria-pressed={recommendations} onClick={() => onModeChange("recommended")}>Recommended</button>
       </div>
-      <p className={styles.caption}>{recommendations ? "Your recommended places. Hover or focus a card to preview its location and data." : "Save up to 5 locations to compare at the same time period."}</p>
-      {!recommendations && <p className={styles.caption}>Click “Add to compare” in the right details panel to save the location you’re viewing.</p>}
-      {notice && <p className={styles.caption} role="status">{notice}</p>}
-      {places.length ? <ul className={styles.placeList} onMouseLeave={() => onPreview(null)}>{places.map(place => <li key={`${place.id}:${place.year}`}>
-        <button type="button" className={styles.placeCard} aria-pressed={selectedId === place.id} onClick={() => onSelect(place)} onMouseEnter={() => onPreview(place)} onFocus={() => onPreview(place)} onBlur={() => onPreview(null)}>
-          <span><strong>{place.name}</strong><small>{place.summary ?? `${place.year} Census · ${place.boundary === "toronto-140" ? "Historical 140" : "Current 158"}`}</small></span>
-          <span className={styles.placeScore} aria-label={place.score == null ? "Match score unavailable" : `Match score ${place.score} out of 100`}>{place.score ?? "—"}</span>
-        </button>
-        {!recommendations && <button type="button" className={styles.removePlace} aria-label={`Remove ${place.name} ${place.year}`} onClick={() => onRemove(place)}>Remove</button>}
-      </li>)}</ul> : <div className={styles.sidebarEmpty}><h3>{recommendations ? "Your search, your places" : "Start your saved list"}</h3><p>{recommendations ? "No starting points are available yet. Update your profile or explore the map and save places yourself." : "Select a neighbourhood on the map, then add it to compare."}</p>{recommendations && <Link href="/housing/profile/">Personalize your search →</Link>}</div>}
-      {!recommendations && <button type="button" className={styles.addMore} onClick={() => onModeChange("collapsed")}>+ Add more to compare</button>}
     </div>
-    <footer className={styles.sidebarFooter}><button type="button" className={styles.primaryButton} disabled={places.length < 2} onClick={() => onCompare(places)}>{recommendations ? "Compare all recommended places →" : "Compare saved places →"}</button><p className={styles.caption}>Up to 5 places · same period</p></footer>
+    <div className={styles.placesScroll}>
+      {notice && <p className={styles.caption} role="status">{notice}</p>}
+      {places.length ? <ul className={styles.placeList} onMouseLeave={clearPreview}>{places.map(place => <li key={`${place.id}:${place.year}`}>
+        <button type="button" className={styles.placeCard} aria-pressed={selectedId === place.id} onClick={() => { cancelHover(); onSelect(place); }}
+          onMouseEnter={() => previewOnHover(place)} onMouseLeave={cancelHover}
+          onFocus={() => { cancelHover(); onPreview(place); }} onBlur={clearPreview}>
+          <span><strong>{place.name}</strong><small>{place.summary ?? `${place.year} Census · ${place.boundary === "toronto-140" ? "Historical 140" : "Current 158"}`}</small></span>
+          {place.score != null && <span className={styles.placeScore} aria-label={`Match score ${place.score} out of 100`}>{place.score}</span>}
+        </button>
+        {!recommendations && <button type="button" className={styles.removePlace} aria-label={`Remove ${place.name} ${place.year}`} title="Remove saved place" onClick={() => { clearPreview(); onRemove(place); }}><span aria-hidden="true">×</span></button>}
+      </li>)}</ul> : !(recommendations && notice) && <div className={styles.sidebarEmpty}><h3>{recommendations ? "Your search, your places" : "Start your saved list"}</h3><p>{recommendations ? "No starting points are available yet. Update your profile or explore the map and save places yourself." : "Select a neighbourhood, then choose Add to compare in Details."}</p>{recommendations && <Link href="/housing/profile/">Personalize your search →</Link>}</div>}
+      {recommendations && rankingNote && <details className={styles.rankingNote}>
+        <summary>How matches are ranked</summary>
+        <p>{rankingNote}</p>
+      </details>}
+    </div>
+    <footer className={styles.sidebarFooter}>
+      <button type="button" className={styles.primaryButton} disabled={places.length < 2} onClick={() => onCompare(places)}>{recommendations ? "Compare all recommended places →" : "Compare saved places →"}</button>
+      <p className={styles.caption}>Up to 5 places · same period</p>
+    </footer>
   </aside>;
 }

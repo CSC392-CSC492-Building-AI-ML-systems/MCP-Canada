@@ -5,31 +5,167 @@
 .page p { line-height: 1.5; }
 .page :is(button,input,select,textarea) { font: inherit; }
 .page :is(a,button,input,select,textarea):focus-visible { outline: 3px solid #718c5a; outline-offset: 3px; }
-.header { display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 14px 24px 14px 20px; background: #fbfbf9; }
-.brand { color: #295738; text-decoration: none; font-size: 14px; font-weight: 700; flex: 0 0 244px; }
-.context { display: block; padding: 9px 10px; width: 180px; border-radius: 12px; background: #f5f1e3; color: #295738; font-size: 12px; font-weight: 600; }
-.header nav { display: flex; gap: 16px; align-items: center; margin-left: auto; }
-.header nav a { min-width: 164px; padding: 10px; border-radius: 12px; color: #295738; background: #f5f1e3; font-size: 12px; font-weight: 600; text-decoration: none; }
+.header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px 20px;
+  min-height: 72px;
+  padding: 14px 24px 14px 20px;
+  border-bottom: 1px solid #d6cfba;
+  background: #fbfbf9;
+}
+.headerIdentity { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; min-width: 0; }
+.brand { color: #295738; text-decoration: none; font-size: 14px; font-weight: 700; }
+.context { color: #646659; font-size: 12px; font-weight: 600; }
+.header nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 12px; background: #f5f1e3; }
+.header nav a { min-width: 112px; padding: 8px 12px; border-radius: 8px; color: #295738; font-size: 12px; font-weight: 700; text-align: center; text-decoration: none; }
+.header nav a:hover { background: #e6ecdd; }
 .header nav a[aria-current] { color: #fbfbf9; background: #295738; }
-.header nav span { color: #a84f2b; font-size: 10px; font-weight: 700; }
-.profile { display: grid; place-items: center; flex: 0 0 44px; height: 44px; margin-left: auto; background: #f5f1e3; border: 1px solid #295738; border-radius: 50%; }
+.profile { display: grid; place-items: center; justify-self: end; width: 44px; height: 44px; background: #f5f1e3; border: 1px solid #295738; border-radius: 50%; }
 .comparisonLayout { display: grid; grid-template-columns: minmax(0,1fr) 340px; height: calc(100dvh - 72px); min-height: 600px; }
 .comparisonMain { width: 100%; max-width: none; min-width: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 28px; }
 .kicker { margin: 0 0 12px; font-size: 10px; font-weight: 700; color: #295738; letter-spacing: .025em; }
 .intro { margin: 0 0 20px; color: #646659; font-size: 13px; }
 .caption { color: #646659; font-size: 11px; }
-.periodRow { display: grid; grid-template-columns: minmax(160px,1fr) 3fr; gap: 12px; margin: 20px 0; }
-.periodRow > label,.periodRow > div { display: flex; flex-direction: column; gap: 8px; padding: 14px; background: #fbfbf9; border-radius: 10px; font-size: 12px; }
-.periodRow > label { background: #f5f1e3; font-size: 10px; color: #295738; }
-.periodRow select { width: 100%; background: transparent; border: 0; color: #295738; font-size: 14px; font-weight: 700; }
-.periodRow p { margin: 0; }
-.periodRow a { color: #295738; font-size: 11px; }
-.selectionTools { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; margin: 18px 0; }
-.selectedChips { display: flex; flex-wrap: wrap; width: 100%; gap: 6px; }
-.selectedChips button { padding: 6px 9px; color: #295738; background: #e6ecdd; border: 1px solid #cccfc4; border-radius: 16px; font-size: 11px; cursor: pointer; }
-.selectionTools label { display: grid; gap: 5px; flex: 1; font-size: 12px; min-width: 180px; }
-.selectionTools select { min-width: 0; padding: 10px; border: 1px solid #d6cfba; border-radius: 8px; color: #295738; background: #fbfbf9; }
-.tableScroll { overflow-x: auto; border: 1px solid #d6cfba; border-radius: 10px; background: #fbfbf9; }
+.comparisonControls {
+  container: comparison-controls / inline-size;
+  display: grid;
+  gap: 12px;
+  margin: 18px 0;
+}
+.periodRow, .selectionTools { display: grid; gap: 12px; }
+.periodRow { grid-template-columns: minmax(160px, 23%) minmax(0, 1fr); }
+.comparisonPeriod, .comparisonProfile {
+  min-width: 0;
+  padding: 16px;
+  border-radius: 12px;
+  background: #fbfbf9;
+}
+.comparisonControls .comparisonPeriod { align-content: center; justify-items: start; gap: 8px; }
+.comparisonPeriod > span, .comparisonProfile h2 {
+  margin: 0;
+  color: #646659;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+}
+.comparisonField { display: flex; align-items: center; gap: 8px; }
+.periodRow select { width: auto; max-width: 185px; min-height: 36px; }
+.comparisonField { display: grid; gap: 6px; min-width: 0; color: #22382a; font-size: 12px; font-weight: 700; }
+.comparisonField select {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid #cccfc4;
+  border-radius: 8px;
+  background: #f5f1e3;
+  color: #295738;
+  font: inherit;
+}
+.comparisonField.comparisonPeriod select {
+  width: auto;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0 5px 0 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 19px;
+  line-height: 1.3;
+}
+.comparisonPeriod select:focus-visible { outline: 2px solid #295738; outline-offset: 3px; }
+.comparisonProfile { display: grid; align-content: center; gap: 8px; }
+.comparisonProfile p { margin: 0; color: #1a1f1a; font-size: 14px; }
+.comparisonPlaces h2 { margin: 0 0 6px; color: #22382a; font-size: 13px; letter-spacing: normal; }
+.comparisonPlaces p { margin: 0; }
+.comparisonProfile a { color: #295738; font-weight: 700; text-underline-offset: 3px; }
+.selectionTools {
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+  align-items: start;
+  padding: 16px;
+  border: 1px solid #d6cfba;
+  border-radius: 12px;
+  background: #fbfbf9;
+}
+.selectionTools > [role="status"] { grid-column: 1 / -1; margin: 0; }
+.comparisonPlaces h2 span { margin-left: 6px; color: #646659; font-size: 11px; font-weight: 500; }
+.selectedChips { display: flex; flex-wrap: wrap; gap: 6px; }
+.selectedChips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 6px 9px;
+  border: 1px solid #ccd5c7;
+  border-radius: 16px;
+  background: #e6ecdd;
+  color: #295738;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.selectedChips button span:first-child { overflow-wrap: anywhere; }
+.selectedChips button:hover { border-color: #295738; }
+.addComparisonPlace { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.comparisonPicker {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.comparisonControls:focus-within { position: relative; z-index: 2; }
+.comparisonPicker label { color: #22382a; font-size: 12px; font-weight: 700; }
+.comparisonPicker input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #cccfc4;
+  border-radius: 8px;
+  background: #f5f1e3;
+  color: #295738;
+  font: inherit;
+}
+.comparisonPicker input:focus-visible { outline: 2px solid #295738; outline-offset: 2px; }
+.comparisonPickerMenu {
+  position: absolute;
+  z-index: 4;
+  inset: calc(100% + 6px) 0 auto;
+  max-height: min(250px, 42vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  border: 1px solid #ccd5c7;
+  border-radius: 10px;
+  background: #fbfbf9;
+  box-shadow: 0 8px 20px rgb(34 56 42 / 14%);
+}
+.comparisonPickerMenu ul { margin: 0; padding: 0; list-style: none; }
+.comparisonPickerMenu li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 6px;
+  padding: 8px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.comparisonPickerMenu li:is(:hover, [aria-selected="true"]) { background: #e6ecdd; color: #295738; }
+.comparisonPickerMenu small, .comparisonPickerMenu p { color: #646659; font-size: 11px; }
+.comparisonPickerMenu p { margin: 0; padding: 8px; }
+.addComparisonPlace > button { min-height: 42px; }
+.addComparisonPlace > button:disabled { opacity: .5; cursor: default; }
+@container comparison-controls (max-width: 620px) {
+  .periodRow, .selectionTools { grid-template-columns: minmax(0, 1fr); }
+  .comparisonPeriod, .comparisonProfile, .selectionTools { padding: 12px; }
+}
+/* Keep map controls inside the table’s layer, below the open place picker. */
+.tableScroll { isolation: isolate; overflow-x: auto; border: 1px solid #d6cfba; border-radius: 10px; background: #fbfbf9; }
 .compareTable { width: 100%; min-width: 700px; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
 .compareTable th,.compareTable td { padding: 10px 12px; border-bottom: 1px solid #d6cfba; text-align: left; vertical-align: top; line-height: 1.5; }
 .compareTable th { font-weight: 500; }
@@ -80,9 +216,24 @@
 .teacherForm textarea { resize: vertical; min-height: 60px; max-height: 180px; padding: 12px; border: 1px solid #d6cfba; border-radius: 10px; color: #1a1f1a; background: #fbfbf9; font: inherit; font-size: 12px; }
 .prompts { display: grid; gap: 6px; }
 .prompts button { text-align: left; padding: 8px; background: #f5f1e3; border: 0; border-radius: 7px; color: #295738; font: inherit; font-size: 10px; cursor: pointer; }
-.teacherLauncher { position: fixed; bottom: 14px; left: 14px; z-index: 20; background: #295738; border: 1px solid #fbfbf9; border-radius: 24px; padding: 10px 16px; color: #fbfbf9; font-family: inherit; font-size: 12px; font-weight: 700; box-shadow: 0 2px 10px #173c3622; cursor: pointer; }
+.comparisonSetup {
+  display: block;
+  height: auto;
+  min-height: calc(100dvh - 72px);
+}
+.comparisonSetup .comparisonMain {
+  max-width: 740px;
+  margin-inline: auto;
+  padding: clamp(32px, 7vw, 80px) clamp(16px, 4vw, 28px);
+  overflow: visible;
+}
+.comparisonSetup .selectionTools { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: clamp(16px, 4vw, 24px); }
+.comparisonSetup .comparisonPlaces h2 { margin-bottom: 8px; font-size: 18px; }
+.setupSavedLink { justify-self: start; color: #295738; font-size: 12px; font-weight: 700; text-underline-offset: 3px; }
+.teacherLauncher { position: fixed; bottom: 14px; left: 14px; z-index: 20; background: #295738; border: 1px solid #fbfbf9; border-radius: 24px; padding: 10px 16px; color: #fbfbf9; font-family: inherit; font-size: 12px; font-weight: 700; box-shadow: 0 2px 10px #173c3622; cursor: grab; touch-action: none; user-select: none; max-width: 100vw; }
+.teacherLauncher[data-dragging="true"] { cursor: grabbing; }
 .teacherDialog { position: fixed; inset: 0 0 0 auto; width: min(380px,100vw); height: 100dvh; max-height: none; max-width: none; margin: 0; padding: 0; border: 0; }
 .teacherDialog::backdrop { background: #1a261e44; }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-@media (max-width: 1100px) { .context,.header nav span { display: none; } .brand { flex-basis: auto; } .header nav a { min-width: 130px; } .comparisonLayout { grid-template-columns: minmax(0,1fr) 300px; } .comparisonMain { padding: 24px 20px; } }
-@media (max-width: 760px) { .header { flex-wrap: wrap; padding: 16px; } .brand { flex: 1; font-size: 12px; } .header nav { order: 2; width: 100%; margin: 0; } .header nav a { flex: 1; text-align: center; } .comparisonLayout { display: flex; flex-direction: column; height: auto; min-height: 0; } .comparisonMain { overflow: visible; } .comparisonLayout > .teacher { min-height: 650px; max-height: 800px; border-left: 0; border-top: 1px solid #d6cfba; } .periodRow { grid-template-columns: 1fr; } .teacherLauncher { bottom: 10px; left: 10px; font-size: 11px; } }
+@media (max-width: 1100px) { .context { display: none; } .comparisonLayout { grid-template-columns: minmax(0,1fr) 300px; } .comparisonMain { padding: 24px 20px; } }
+@media (max-width: 760px) { .header { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 16px; } .brand { font-size: 12px; } .header nav { grid-column: 1 / -1; grid-row: 2; } .header nav a { min-width: 0; } .comparisonLayout { display: flex; flex-direction: column; height: auto; min-height: 0; } .comparisonMain { overflow: visible; } .comparisonLayout > .teacher { min-height: 650px; max-height: 800px; border-left: 0; border-top: 1px solid #d6cfba; } .teacherLauncher { bottom: 10px; left: 10px; font-size: 11px; } }

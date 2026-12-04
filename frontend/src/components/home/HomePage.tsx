@@ -72,7 +72,7 @@ export function HomePage() {
     setSearchMessage(addressesPending?'Still searching. Choose a result below.':'');
   }
   return <div className={styles.home}>
-    <header className={styles.header}><Link href="/" className={styles.brand} aria-label="Neighbourhood Explorer home">NEIGHBOURHOOD / EXPLORER</Link><nav aria-label="Main navigation"><Link href="/housing/personalize/">Historical Map <span aria-hidden="true">↗</span></Link><a href="#about">About</a><Link href="/housing/profile/" className={styles.profileLink} aria-label="Open your profile">
+    <header className={styles.header}><Link href="/" className={styles.brand} aria-label="Neighbourhood Explorer home">NEIGHBOURHOOD / EXPLORER</Link><nav aria-label="Main navigation"><Link href="/housing/profile/" className={styles.profileLink} aria-label="Open your profile">
         {/* eslint-disable-next-line @next/next/no-img-element -- local Figma icon */}
         <img src="/icons/explorer/profile.svg" width={24} height={24} alt="" /></Link></nav></header>
     <main className={styles.main}>
@@ -103,11 +103,6 @@ export function HomePage() {
         ['02','Move through time','Scroll the timeline to reveal how places changed across different periods.','time'],
         ['03','See the evidence','Read the selected place’s data changes, records and sources beside the map.','data'],
       ].map(([number,title,copy])=><article key={number}><div className={styles.stepTop}><span>{number}</span></div><h3>{title}</h3><p>{copy}</p></article>)}</div></section>
-      <section className={styles.discover} aria-labelledby="discover-title"><div className={styles.discoverHeading}><p className={styles.kicker}>DISCOVER A PLACE THAT FITS YOU</p><h2 id="discover-title">Find your neighbourhood through history.</h2><p>Tell us what matters to you. Discover neighbourhoods that match your interests, needs, and the stories you want to explore.</p></div><div className={styles.discoveryCards}>{[
-        ['01 / YOUR PRIORITIES','For your everyday needs','Find places that fit how you live, learn, and explore.','priorities'],
-        ['02 / HISTORY & STORIES','For your curiosity','Discover communities through the people, buildings, and events that shaped them.','stories'],
-        ['03 / PERSONALIZED MATCHES','Made for you','Combine your preferences with local history to uncover places worth exploring.','matches'],
-      ].map(([kicker,title,copy])=><article key={kicker}><p className={styles.cardKicker}>{kicker}</p><h3>{title}</h3><p>{copy}</p><Link href="/housing/profile/">Explore matches <span aria-hidden="true">→</span></Link></article>)}</div></section>
     </main>
   </div>;
 }

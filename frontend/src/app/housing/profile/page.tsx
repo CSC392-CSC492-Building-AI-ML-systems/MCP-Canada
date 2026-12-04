@@ -171,57 +171,63 @@ function ProfileForm({ initial, saved, returnTo, saveOwnProfile }: { initial: Se
             <section className={styles.card} aria-labelledby="profile-travel">
               <h2 id="profile-travel">Getting around</h2>
               <p>Type an address, then select a suggestion and wait for “Location found”. Leave either destination blank if it doesn’t apply.</p>
-              <AddressField label="Destination 1 · optional" hint="For example, your workplace, school, or another regular stop." placeholder="Enter an address or place"
-                text={work} point={workPoint} onChange={(text, point) => { setWork(text); setWorkPoint(point); setSample(''); setSubmitted(false); }} />
-              <AddressField label="Destination 2 · optional" hint="For example, a second workplace, campus, or childcare." placeholder="Enter an address or place"
-                text={school} point={schoolPoint} onChange={(text, point) => { setSchool(text); setSchoolPoint(point); setSample(''); setSubmitted(false); }} />
-              <fieldset>
-                <legend>How will you usually travel?</legend>
-                <div className={styles.chips}>
-                  {modes.map(option => <button key={option} type="button" aria-pressed={mode === option}
-                    onClick={() => { setMode(option); setSample(''); setSubmitted(false); }}>{option}</button>)}
-                </div>
-              </fieldset>
-              <label>Longest acceptable one-way trip: {trip} min
-                <input type="range" min="0" max="120" step="5" value={trip} onChange={e => setTrip(Number(e.target.value))} />
-              </label>
-              <div className={styles.rangeEnds}><span>0 min</span><span>120 min</span></div>
-            </section>
-
-            <section className={styles.card} aria-labelledby="profile-lifestyle">
-              <h2 id="profile-lifestyle">Lifestyle priorities</h2>
-              <p>Choose up to 3.</p>
-              <div className={styles.chips}>
-                {lifestyleOptions.map((option, index) => {
-                  const selected = priorities.includes(index);
-                  return <button key={option} type="button" aria-pressed={selected}
-                    disabled={!selected && priorities.length === 3}
-                    onClick={() => {
-                      setPriorities(selected ? priorities.filter(value => value !== index) : [...priorities, index]);
-                      setSample('');
-                      setSubmitted(false);
-                    }}>{option}</button>;
-                })}
+              <div className={styles.fieldGrid}>
+                <AddressField label="Destination 1 · optional" hint="For example, your workplace, school, or another regular stop." placeholder="Enter an address or place"
+                  text={work} point={workPoint} onChange={(text, point) => { setWork(text); setWorkPoint(point); setSample(''); setSubmitted(false); }} />
+                <AddressField label="Destination 2 · optional" hint="For example, a second workplace, campus, or childcare." placeholder="Enter an address or place"
+                  text={school} point={schoolPoint} onChange={(text, point) => { setSchool(text); setSchoolPoint(point); setSample(''); setSubmitted(false); }} />
               </div>
-              <small aria-live="polite">{priorities.length} of 3 selected</small>
-            </section>
-          </div>
-
-          <div className={styles.twoColumns}>
-            <section className={styles.card} id="profile-weights-section" aria-labelledby="profile-weights">
-              <h2 id="profile-weights">What matters most?</h2>
-              <p>Set each factor from 0 (ignore) to 5 (very important). A destination with weight 0 still shows its travel time but does not affect scores or recommendations.</p>
-              <div className={styles.weights}>
-                {factors.map((factor, index) => (
-                  <label key={factor} className={styles.weight}>
-                    <span>{factor}</span>
-                    <input type="range" min="0" max="5" value={weights[index]}
-                      onChange={e => setWeights(weights.map((value, position) => position === index ? Number(e.target.value) : value))} />
-                    <span aria-hidden="true">{weights[index]}</span>
+              <div className={styles.fieldGrid}>
+                <fieldset>
+                  <legend>Travel mode</legend>
+                  <div className={styles.chips}>
+                    {modes.map(option => <button key={option} type="button" aria-pressed={mode === option}
+                      onClick={() => { setMode(option); setSample(''); setSubmitted(false); }}>{option}</button>)}
+                  </div>
+                </fieldset>
+                <div>
+                  <label>Maximum one-way trip · {trip} min
+                    <input type="range" min="0" max="120" step="5" value={trip} onChange={e => setTrip(Number(e.target.value))} />
                   </label>
-                ))}
+                  <div className={styles.rangeEnds}><span>0 min</span><span>120 min</span></div>
+                </div>
               </div>
             </section>
+
+            <div className={styles.preferenceGrid}>
+              <section className={styles.card} aria-labelledby="profile-lifestyle">
+                <h2 id="profile-lifestyle">Lifestyle priorities</h2>
+                <p>Choose up to 3.</p>
+                <div className={styles.chips}>
+                  {lifestyleOptions.map((option, index) => {
+                    const selected = priorities.includes(index);
+                    return <button key={option} type="button" aria-pressed={selected}
+                      disabled={!selected && priorities.length === 3}
+                      onClick={() => {
+                        setPriorities(selected ? priorities.filter(value => value !== index) : [...priorities, index]);
+                        setSample('');
+                        setSubmitted(false);
+                      }}>{option}</button>;
+                  })}
+                </div>
+                <small aria-live="polite">{priorities.length} of 3 selected</small>
+              </section>
+              <section className={styles.card} id="profile-weights-section" aria-labelledby="profile-weights">
+                <h2 id="profile-weights">Recommendation weights</h2>
+                <p>Set each factor from 0 (ignore) to 5 (very important). A destination with weight 0 still shows its travel time but does not affect scores or recommendations.</p>
+                <div className={styles.weights}>
+                  {factors.map((factor, index) => (
+                    <label key={factor} className={styles.weight}>
+                      <span>{factor}</span>
+                      <input type="range" min="0" max="5" value={weights[index]}
+                        onChange={e => setWeights(weights.map((value, position) => position === index ? Number(e.target.value) : value))} />
+                      <span aria-hidden="true">{weights[index]}</span>
+                    </label>
+                  ))}
+                </div>
+              </section>
+
+            </div>
 
             <section className={styles.card} aria-labelledby="profile-history">
               <h2 id="profile-history">History and learning interests</h2>
@@ -238,16 +244,16 @@ function ProfileForm({ initial, saved, returnTo, saveOwnProfile }: { initial: Se
                 <textarea rows={3} value={notes} onChange={e => setNotes(e.target.value)}
                   placeholder="I enjoy learning how neighbourhoods changed over time." />
               </label>
-              <div className={styles.context}>
-                <strong>You’re in control</strong>
+              <details className={styles.context}>
+                <summary>How we use your profile</summary>
                 <p>Your entries stay in this browser tab for this session. Income and notes are not sent anywhere. To find travel times, the destination addresses you choose are looked up with Mapbox; walking, cycling and driving times also come from Mapbox, and transit trips are planned by this site&apos;s server. Neither address is stored. Clear your profile at any time.</p>
-              </div>
+              </details>
             </section>
           </div>
 
           <section className={styles.actions} aria-labelledby="profile-actions">
-            <div><h2 id="profile-actions">Ready to explore places that fit you?</h2>
-              <p>Find your five best-matching neighbourhoods. Each is scored on rent, trips to your two destinations, nearby amenities, safety and your lifestyle priorities, weighted the way you set above. History matching is not connected yet.</p></div>
+            <div><h2 id="profile-actions">Find your neighbourhood matches</h2>
+              <p>See five neighbourhoods ranked using your rent budget, travel times, and weighted priorities. History interests are optional and do not affect the ranking.</p></div>
             <div className={styles.actionButtons}>
               {returnTo && valid && <Link href={returnTo} className={styles.returnLink}>Back to comparison →</Link>}
               <button type="submit">Find my neighbourhoods →</button>

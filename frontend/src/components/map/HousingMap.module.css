@@ -6,13 +6,6 @@
 .search { flex: 1; min-width: 0; max-width: 560px; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
 .notice { margin: 0; padding: 8px 12px; font-size: 12px; line-height: 1.5; color: #5d4a2e; background: #fbfbf9; border: 1px solid #d8d2c2; border-radius: 8px; }
 .missingToken { position: absolute; inset: 0; display: grid; place-content: center; padding: 32px; text-align: center; }
-.legend { pointer-events: auto; width: max-content; max-width: min(260px, calc(100cqw - 48px)); padding: 10px 14px; background: #fbfbf9; border: 1px solid #cccfc4; border-radius: 12px; font-size: 11px; color: #61665e; }
-.stage .legend h2 { margin: 0 0 6px; font-size: 12px; font-weight: 700; color: #1a1f1c; }
-.legend ul { display: grid; gap: 3px; margin: 0 0 6px; padding: 0; list-style: none; }
-.legend li { display: flex; align-items: center; gap: 8px; }
-.legend li span { width: 14px; height: 10px; border-radius: 2px; }
-.legend p { margin: 0; line-height: 1.45; }
-.legend .legendNote { margin-bottom: 4px; color: #1a1f1c; font-weight: 600; }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Layers: one button, with a panel of grouped checkboxes under it. */
@@ -32,12 +25,40 @@
 .layerDisabled { cursor: not-allowed; opacity: .55; }
 .layersNote { margin: 10px 0 0; font-size: 11px; line-height: 1.45; color: #61665e; }
 
-/* One legend for every active layer, bottom-left above the scale bar, collapsible. */
-.legend { position: absolute; left: 20px; bottom: 40px; z-index: 2; width: max-content; min-width: 180px; max-width: min(290px, calc(100cqw - 40px)); max-height: calc(100cqh - 150px); overflow-y: auto; padding: 6px 12px 10px; background: #fbfbf9; border: 1px solid #cccfc4; border-radius: 12px; font-size: 10.5px; color: #61665e; box-shadow: 0 1px 3px rgb(0 0 0 / .08); }
-.legendClosed { min-width: 0; padding: 0; overflow: visible; }
-.legendToggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 4px 0; background: none; border: 0; color: #61665e; font-size: 11px; font-weight: 600; cursor: pointer; }
+/* The places card has its own area below search. */
+.placesOverlay {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  position: absolute;
+  inset: var(--places-top, 84px) auto 40px 20px;
+  z-index: 2;
+  width: min(300px, calc(100% - 88px));
+  pointer-events: none;
+}
+.legend {
+  pointer-events: auto;
+  position: absolute;
+  right: 76px;
+  bottom: 40px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  width: min(300px, calc(100% - 96px));
+  max-height: min(320px, calc(100% - var(--places-top, 84px) - 90px));
+  padding: 6px 12px 10px;
+  background: #fbfbf9;
+  border: 1px solid #cccfc4;
+  border-radius: 12px;
+  font-size: 10.5px;
+  color: #61665e;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .08);
+}
+.legendClosed { width: max-content; max-width: 100%; max-height: none; padding: 0; }
+.legendToggle { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 4px 0; background: none; border: 0; color: #61665e; font-size: 11px; font-weight: 600; cursor: pointer; }
 .legendClosed .legendToggle { padding: 8px 12px; color: #1a1f1c; }
-.legendBody { display: grid; gap: 10px; }
+.legendBody { display: grid; gap: 10px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .legendSection + .legendSection { padding-top: 10px; border-top: 1px solid #e3e5dc; }
 .stage .legend h2 { margin: 0 0 5px; font-size: 12px; font-weight: 700; color: #1a1f1c; }
 .legend ul { display: flex; flex-wrap: wrap; gap: 3px 10px; margin: 0 0 5px; padding: 0; list-style: none; }
@@ -67,6 +88,30 @@
 @container (max-width: 700px) {
   .topRow { left: 12px; right: 64px; top: 12px; }
   .layersButton { padding: 0 11px; }
-  .legend { left: 12px; bottom: 36px; max-width: calc(100cqw - 24px); }
+  .placesOverlay, .legend { --places-top: 76px; }
+  .placesOverlay { left: 12px; }
   .legendSource { display: none; }
+}
+
+@container (max-width: 480px) {
+  .topRow { right: 12px; flex-direction: column; gap: 8px; }
+  .search { order: -1; flex: none; width: 100%; }
+  .layersButton { height: 44px; }
+  .layersPanel {
+    width: min(280px, calc(100cqw - 24px));
+    max-height: max(120px, calc(100cqh - 135px));
+  }
+  .placesOverlay, .legend { --places-top: 124px; }
+  .placesOverlay { width: min(300px, calc(100% - 76px)); }
+}
+
+/* On short maps, scroll the whole card so the tabs and footer cannot crowd out the list. */
+@container (max-height: 450px) {
+  .placesOverlay { --places-card-overflow: auto; --places-body-shrink: 0; }
+}
+
+/* On narrow maps, the legend button has a fixed slot below the places card. */
+@container (max-width: 750px) {
+  .placesOverlay { bottom: 82px; }
+  .legend { left: 12px; right: auto; bottom: 36px; }
 }

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import LocationSearch from "./LocationSearch";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import MapView from "./MapView";
 import type { ExplorationSelection } from "@/components/explorer/types";
 import { findBoundary, loadBoundaries, type Boundaries } from "@/lib/boundaries";
@@ -31,12 +31,28 @@ const OUTSIDE_NOTICE = "This location is outside the loaded neighbourhood bounda
  * active boundary set and highlights the selected neighbourhood;
  * clicking a neighbourhood, or searching an address inside one, selects it.
  * Neighbourhoods are shaded by population for the selected Census year. */
-export default function HousingMap({ selection, onSelectionChange, timelineYear, hasCensus, historicalPhotoGroups, onPhotoViewport }: {
+export default function HousingMap({ selection, onSelectionChange, timelineYear, hasCensus, historicalPhotoGroups, onPhotoViewport, placesOverlay, placesExpanded, onCollapsePlaces }: {
   selection: ExplorationSelection | null;
   timelineYear: number;
   hasCensus: boolean;
+  placesOverlay?: ReactNode;
+  placesExpanded?: boolean;
+  onCollapsePlaces?: () => void;
   onSelectionChange: (selection: ExplorationSelection) => void;
 } & Pick<ComponentProps<typeof MapView>, "historicalPhotoGroups" | "onPhotoViewport">) {
+  const stage = useRef<HTMLDivElement>(null);
+  const [compactOverlays, setCompactOverlays] = useState(true);
+  const [legendRevision, setLegendRevision] = useState(0);
+  useEffect(() => {
+    const element = stage.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      // Keep in sync with the container breakpoint for the legend and places card.
+      setCompactOverlays(entry.contentRect.width <= 750);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   // A place chosen on the landing page arrives in the URL. Its neighbourhood, if it
   // has one, is already selected by the workspace from ?neighbourhood=.
   const [selected, setSelected] = useState<{ place: Place; geographyId: string | undefined } | null>(() => {
@@ -170,9 +186,12 @@ export default function HousingMap({ selection, onSelectionChange, timelineYear,
   }
 
   if (!MAPBOX_TOKEN) {
-    return <p className={styles.missingToken} role="alert">
-      Add <code>NEXT_PUBLIC_MAPBOX_TOKEN</code> to <code>frontend/.env.local</code> and restart <code>npm run dev</code> to show the map.
-    </p>;
+    return <div className={styles.stage} ref={stage}>
+      <p className={styles.missingToken} role="alert">
+        Add <code>NEXT_PUBLIC_MAPBOX_TOKEN</code> to <code>frontend/.env.local</code> and restart <code>npm run dev</code> to show the map.
+      </p>
+      <div className={styles.placesOverlay}>{placesOverlay}</div>
+    </div>;
   }
 
   const nearbyLayers = [...AMENITY_LAYERS, PARKS_LAYER];
@@ -226,18 +245,22 @@ export default function HousingMap({ selection, onSelectionChange, timelineYear,
     </> }] : []),
   ];
 
-  return <div className={styles.stage}>
+  return <div className={styles.stage} ref={stage}>
     <MapView historicalDataset={historicalDataset} historicalPhotoGroups={historicalPhotoGroups} onPhotoViewport={onPhotoViewport} selected={selected?.place ?? null} boundaries={boundaries} selectedGeographyId={selection?.geographyId}
       onGeographyClick={(geographyId) => { if (selection) onSelectionChange({ ...selection, geographyId }); }}
       onPlaceDismiss={() => { setSelected(null); setNotice(""); }}
       show3dObjects={show3d} showTransit={showTransit} showBoundaries={showBoundaries} amenities={points} landUse={showLandUse ? landUseResult?.landUse?.features : null} parks={showParks ? parksResult?.parks?.outlines : null} shading={showPopulation ? populationLayer : commuteLayer} className={styles.map} />
     <div className={styles.topRow}>
-      <LayersPanel groups={layerGroups} />
+      <LayersPanel groups={layerGroups} onLayerChange={() => {
+        if (compactOverlays && placesExpanded) onCollapsePlaces?.();
+        setLegendRevision(revision => revision + 1);
+      }} />
       <div className={styles.search}>
         <LocationSearch onSelect={onPlace} localOptions={localOptions} onLocalSelect={(id) => { setNotice(""); if (selection) onSelectionChange({ ...selection, geographyId: id }); }} />
         {notice && <p className={styles.notice} role="status">{notice}</p>}
       </div>
     </div>
-    <MapLegend sections={legendSections} />
+    <div className={styles.placesOverlay}>{placesOverlay}</div>
+    <MapLegend key={legendRevision} sections={legendSections} blocked={compactOverlays && placesExpanded} onRequestOpen={onCollapsePlaces} />
   </div>;
 }

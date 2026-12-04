@@ -1,11 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
 import { comparisonYears, loadComparisonProfile, loadWorkspaceData, type Catalog } from "@/components/explorer/data";
 import type { BoundarySet, NeighbourhoodProfile } from "@/components/explorer/types";
 import { ComparisonTable, comparisonBreakdowns } from "@/components/workflow/ComparisonTable";
 import { ScoreChart, TrendChart } from "@/components/workflow/ComparisonCharts";
+import { ComparisonPlacePicker } from "@/components/workflow/ComparisonPlacePicker";
 import { addPlace, FULL_MESSAGE, MAX_PLACES, MIN_PLACES } from "@/components/workflow/comparison-builder";
 import chartStyles from "@/components/workflow/charts.module.css";
 import { emptyExtras, loadComparisonExtras, type ComparisonExtras } from "@/components/workflow/comparison-extras";
@@ -29,7 +29,6 @@ function DataAttribution({ sourceIds }: { sourceIds: string[] }) {
 }
 
 export default function ComparePage() {
-  const router = useRouter();
   const { setContext } = useTeacher();
   const rawProfile = useSyncExternalStore(subscribeSession, () => readSession(PROFILE_KEY), () => null);
   const preferences = useMemo(() => parseProfile(rawProfile), [rawProfile]);
@@ -58,6 +57,7 @@ export default function ComparePage() {
     return () => abort.abort();
   }, [retry]);
   const selected = useMemo(() => ids.map(id => catalog?.geographies.find(g => g.id === id)).filter(g => !!g), [ids, catalog]);
+  const needsPlaces = selected.length < MIN_PLACES;
   const boundaries = [...new Set(selected.map(g => g.geography_set_id))];
   const set = boundaries.length === 1 ? sets.find(s => s.id === boundaries[0]) : null;
   const years = set ? comparisonYears(sets) : [];
@@ -99,14 +99,66 @@ export default function ComparePage() {
     const href = comparisonHref(places, from);
     window.history.replaceState(null, "", `${href}${year ? `&year=${year}` : ""}`);
   }
-  return <div className={styles.page}><WorkflowHeader compare profileLink={editProfileHref} /><div className={styles.comparisonLayout}><main className={styles.comparisonMain}>
-    <p className={styles.kicker}>COMPARE PLACES · ONE SHARED PERIOD</p><h1>Side-by-side comparison</h1><p className={styles.intro}>Different neighbourhoods, the same time period. Compare housing, everyday needs and local context.</p>
+  return <div className={styles.page}><WorkflowHeader compare profileLink={editProfileHref} /><div className={`${styles.comparisonLayout} ${needsPlaces ? styles.comparisonSetup : ""}`}><main className={styles.comparisonMain}>
+    <h1>Compare neighbourhoods</h1>
+    <p className={styles.intro}>Compare housing and everyday needs for up to five neighbourhoods in the same Census year.</p>
     {error && <div className={styles.notice} role="alert"><p>{error}</p><button className={styles.secondary} onClick={() => setRetry(n => n + 1)}>Try again</button></div>}
     {!catalog && !error ? <p role="status">Loading comparison data…</p> : <>
-      <div className={styles.periodRow}><label>PERIOD FOR ALL LOCATIONS<select aria-label="Shared Census year" value={year ?? ""} disabled={!set} onChange={event => { const value = Number(event.target.value); setChosenYear(value); const url = new URL(window.location.href); url.searchParams.set("year", String(value)); window.history.replaceState(null, "", url); }}>{!set && <option value="">Choose places from one boundary set</option>}{years.map(y => <option key={y} value={y}>{y} Census</option>)}</select></label><div><p className={styles.kicker}>YOUR PROFILE · SAME ASSUMPTIONS FOR EVERY PLACE</p><p>{preferences ? `${Number(preferences.rent) > 0 ? `$${Number(preferences.rent).toLocaleString("en-CA")} budget` : "No rent budget"} · ${preferences.mode} · ${preferences.trip} min preferred trip` : "No profile entered. Published Census measurements remain available."}</p><Link href={editProfileHref}>{preferences ? "Edit your profile →" : "Complete your profile →"}</Link></div></div>
-      <div className={styles.selectionTools}><div className={styles.selectedChips}>{selected.map(place => <button type="button" key={place.id} onClick={() => changePlaces(ids.filter(id => id !== place.id))} aria-label={`Remove ${place.name} from comparison`}>{place.name} ×</button>)}</div><label>Add a place<select aria-label="Add a place to comparison" value={addId} disabled={ids.length >= MAX_PLACES} onChange={event => setAddId(event.target.value)}><option value="">Choose a neighbourhood</option>{catalog?.geographies.filter(g => !ids.includes(g.id) && sets.some(s => s.id === g.geography_set_id) && (!set || g.geography_set_id === set.id)).map(g => <option key={g.id} value={g.id}>{g.name} · {g.geography_set_id === "toronto-140" ? "140" : "158"}</option>)}</select></label><button type="button" className={styles.secondary} disabled={!addId || ids.length >= MAX_PLACES} onClick={() => { const next = addPlace(ids, addId); if (!next.error) changePlaces(next.ids); setAddId(""); }}>Add</button></div>
-      {ids.length >= MAX_PLACES && <p className={styles.caption} role="status">{FULL_MESSAGE}</p>}
-      {boundaries.length > 1 ? <section className={styles.notice} role="status"><h2>Choose one boundary set</h2><p>Historical 140 and Current 158 represent different areas. Remove places from one set before comparing.</p></section> : selected.length < MIN_PLACES ? <section className={styles.empty}><h2>Add at least two places</h2><p>Save up to five neighbourhoods on the map, or choose them above.</p><Link className={styles.primary} href="/housing/saved/">Browse saved places →</Link></section> : !profiles && !error ? <p role="status">Loading shared-period measurements…</p> : profiles && <>
+      <section className={styles.comparisonControls} aria-label={needsPlaces ? "Choose neighbourhoods" : "Comparison settings"}>
+        {!needsPlaces && <div className={styles.periodRow}>
+          <label className={`${styles.comparisonField} ${styles.comparisonPeriod}`}>
+            <span>Period for all locations</span>
+            <select aria-label="Shared Census year" value={year ?? ""} disabled={!set} onChange={event => {
+              const value = Number(event.target.value);
+              setChosenYear(value);
+              const url = new URL(window.location.href);
+              url.searchParams.set("year", String(value));
+              window.history.replaceState(null, "", url);
+            }}>
+              {!set && <option value="">Choose places from one boundary set</option>}
+              {years.map(y => <option key={y} value={y}>{y}</option>)}
+            </select>
+          </label>
+          <div className={styles.comparisonProfile}>
+            <h2>Your profile · Same assumptions for every place</h2>
+            <p>{preferences ? [
+              Number(preferences.rent) > 0 ? `$${Number(preferences.rent).toLocaleString("en-CA")} rent budget` : null,
+              Number(preferences.income) > 0 ? `$${(Number(preferences.income) / 12).toLocaleString("en-CA", { maximumFractionDigits: 0 })} monthly income` : null,
+              preferences.mode,
+              `${preferences.trip} min preferred trip`,
+            ].filter(Boolean).join(" · ") : <>Add a profile to compare how each place fits your preferences. <Link href={editProfileHref}>Complete profile →</Link></>}</p>
+          </div>
+        </div>}
+
+        <div className={styles.selectionTools}>
+          <div className={styles.comparisonPlaces}>
+            {needsPlaces
+              ? <h2>{selected.length ? "Add one more neighbourhood" : "Choose two neighbourhoods"}</h2>
+              : <h2>Selected places <span>{selected.length} of {MAX_PLACES}</span></h2>}
+            {selected.length > 0 ? <div className={styles.selectedChips}>
+              {selected.map(place => <button type="button" key={place.id}
+                onClick={() => changePlaces(ids.filter(id => id !== place.id))}
+                aria-label={`Remove ${place.name} from comparison`}>
+                <span>{place.name}</span><span aria-hidden="true">×</span>
+              </button>)}
+            </div> : null}
+          </div>
+          <div className={styles.addComparisonPlace}>
+            <ComparisonPlacePicker value={addId} disabled={ids.length >= MAX_PLACES} onChange={setAddId}
+              options={catalog?.geographies
+                .filter(g => !ids.includes(g.id) && sets.some(s => s.id === g.geography_set_id) && (!set || g.geography_set_id === set.id))
+                .map(g => ({ id: g.id, name: g.name, boundary: set ? undefined : g.geography_set_id === "toronto-140" ? "Historical 140" : "Current 158" })) ?? []} />
+            <button type="button" className={styles.primary} disabled={!addId || ids.length >= MAX_PLACES} onClick={() => {
+              const next = addPlace(ids, addId);
+              if (!next.error) changePlaces(next.ids);
+              setAddId("");
+            }}>Add</button>
+          </div>
+          {needsPlaces && <Link href="/housing/saved/" className={styles.setupSavedLink}>Browse saved places <span aria-hidden="true">→</span></Link>}
+          {ids.length >= MAX_PLACES && <p className={styles.caption} role="status">{FULL_MESSAGE}</p>}
+        </div>
+      </section>
+      {boundaries.length > 1 ? <section className={styles.notice} role="status"><h2>Choose one boundary set</h2><p>Historical 140 and Current 158 represent different areas. Remove places from one set before comparing.</p></section> : needsPlaces ? null : !profiles && !error ? <p role="status">Loading shared-period measurements…</p> : profiles && <>
         <p className={styles.caption}>✓ Best marks the strongest value in each row where more or less is clearly better (ties are all marked). Income, population and demographic rows are context and are not ranked. A dash means unavailable, never zero.{profiles.some(p => p.data_geography) && ` ${year} values come from the ${profiles[0].data_geography?.boundary_set === "toronto-140" ? "Historical 140" : "Current 158"} boundaries for neighbourhoods whose area is unchanged.`}</p><ComparisonTable profiles={profiles} preferences={preferences} extras={extras} commutes={commutes} />
         <section className={chartStyles.charts} aria-labelledby="indicator-charts"><h2 id="indicator-charts">Indicator charts</h2>
           {preferences && extras && <ScoreChart profiles={profiles} breakdowns={comparisonBreakdowns(profiles, preferences, extras, commutes)} />}
@@ -117,6 +169,6 @@ export default function ComparePage() {
         <section className={styles.evidenceCard}><h2>Sources &amp; method</h2><p>Same neighbourhood boundary set and Census year. Income may refer to the previous calendar year. Your entered budget and income are personal illustrations and may refer to a different period. Values are nominal.</p><p>Partial match score: affordability is 100 at or below 75% of your rent budget, 50 at your budget and 0 at 125% or more (Census shelter cost, nominal); nearby amenities averages how each place list within 1 km of the boundary (libraries, schools, supermarkets and grocers, transit stops) ranks against every neighbourhood in the same boundary set, by places per km² of that area so large neighbourhoods are not favoured for their size (ties share a rank; a list without data is left out); safety is the share of Toronto&apos;s 158 neighbourhoods with more reported major crime per 100,000 residents in that year; lifestyle averages your chosen priorities that have data (transit access from the transit-stop rank, walkable errands from the grocer and library ranks, school access from the school rank, family-friendly from the school rank and the share of children, which scores 100 at 20% or more, parks and green space from the park-density and green-space-share ranks), so those lists can count towards both amenities and lifestyle. Parks are City parks and open green spaces; green-space share also includes ravines, hydro corridors and cemeteries but not golf courses, building grounds or road islands. Restaurants and nightlife, quiet streets and cultural community are not scored yet. Place lists are current snapshots, not historical, and crime counts only incidents reported to police. Factors without data are left out, never scored as zero.</p><p>Trips to your destinations: present-day travel times, not historical, from a central point inside each neighbourhood to the address in your profile, so homes near the edge of a large neighbourhood can differ. They score 100 at or under half your longest acceptable trip, 50 at it and 0 at 1.5 times it or more. {commuteMethods.join(" ")}</p><DataAttribution sourceIds={[...(extras?.sources ?? []), ...commuteSources].map(s => s.id)} />{[...new Map([...profiles.flatMap(p => Object.values(p.metrics).flatMap(m => m.source ? [[m.source.id, m.source] as const] : [])), ...(extras?.sources ?? []).map(s => [s.id, s] as const), ...commuteSources.map(s => [s.id, s] as const)]).values()].map(source => <a key={source.id} href={source.url} target="_blank" rel="noreferrer">{source.title} · {source.publisher} ↗</a>)}</section>
       </>}
     </>}
-    <div className={styles.actions}><button type="button" className={styles.secondary} onClick={() => router.push(from === "recommended" ? "/housing/recommended/" : "/housing/saved/")}>← Back to map</button><Link href={editProfileHref} className={styles.secondary}>Complete your profile</Link></div>
-  </main><TeacherPanel /></div></div>;
+    {!needsPlaces && <div className={styles.actions}><Link className={styles.secondary} href={from === "recommended" ? "/housing/recommended/" : "/housing/saved/"}><span aria-hidden="true">←</span>&nbsp; Back to map</Link><Link href={editProfileHref} className={styles.secondary}>Complete your profile</Link></div>}
+  </main>{!needsPlaces && <TeacherPanel />}</div></div>;
 }
