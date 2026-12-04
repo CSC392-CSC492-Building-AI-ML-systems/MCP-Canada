@@ -103,9 +103,64 @@ Actual token values are shared separately and are not included in this repositor
 Both local environment files are ignored by Git. Keep shared keys private and use
 them within the owner's permitted usage and account limits.
 
-For Mapbox, create a public token at [Mapbox tokens](https://account.mapbox.com/access-tokens/).
-The token owner should allow the browser URL used locally, normally `http://localhost:3000`.
-`localhost` and `127.0.0.1`, and different ports, may need separate URL permissions.
+#### Create your own Mapbox token
+
+If a shared token is unavailable, use your own Mapbox account:
+
+1. Sign in or create an account at [Mapbox](https://account.mapbox.com/).
+2. Open **Access Tokens** in the account dashboard. A **Default public token** is
+   provided; copy its `pk.` value for initial local testing.
+3. If your account supports creating additional tokens, create one for this project
+   with public map permissions, including `styles:read` and `fonts:read`. Do not add
+   secret scopes. Trial accounts may require a payment method to create additional tokens.
+4. For a custom token, add URL restrictions for the frontend addresses you use, such
+   as `http://localhost:3000` and `http://localhost:3001`. The default public token
+   cannot have URL restrictions. Check the account's usage/billing settings.
+5. In **`frontend/.env.local`**, replace the existing assignment with:
+
+   ```dotenv
+   NEXT_PUBLIC_MAPBOX_TOKEN="pk.PASTE_YOUR_PUBLIC_TOKEN_HERE"
+   ```
+
+Copy the value, not the token name. `localhost` and `127.0.0.1` are different origins.
+See [Mapbox token management](https://docs.mapbox.com/accounts/guides/tokens/).
+
+#### Create your own Claude API key
+
+1. Sign in or create an account in the [Claude Console](https://platform.claude.com/).
+2. Open [API keys](https://platform.claude.com/keys/api-keys) and choose **Create key**.
+   Create a Developer API key, not an organization Admin API key. If prompted to
+   choose a connection method, select the option to continue with an API key.
+3. Name it for this project, select the workspace scope you will use, and choose an
+   appropriate expiry. If key creation is disabled, ask the workspace administrator
+   for access. Copy the key immediately; the full value is shown only once.
+4. Check the Console's billing/usage configuration and available API credit before
+   testing. Requests use the key owner's API account and can incur charges.
+5. In **`backend/.env`**, replace the empty value with your key:
+
+   ```dotenv
+   ANTHROPIC_API_KEY="PASTE_YOUR_CLAUDE_API_KEY_HERE"
+   ```
+
+Leave `GEMINI_API_KEY=""` if not using Gemini. Claude can run on its own; Gemini is
+an optional fallback. Never put the Claude key in `frontend/.env.local` or any
+`NEXT_PUBLIC_*` variable. See [Claude API key setup](https://platform.claude.com/docs/en/get-api-key).
+
+#### Apply and check your environment values
+
+The filenames matter: **`backend/.env`** and **`frontend/.env.local`**, not files
+in the repository root and not files ending in `.txt`. Replace the placeholder
+between quotes with the complete token. Do not include a token's account label.
+
+After completing the remaining setup steps, start `./scripts/start-all.sh`. If it
+is already running, press Ctrl+C and start it again after saving your changes.
+The script loads backend variables; Next.js loads the frontend file. Direct
+`manage.py` commands need shell variables loaded separately as explained below.
+
+Check the map at `/housing/` and try one short AI question after the data/MCP setup
+is complete. Mapbox 401/403 errors usually need a token or URL-permission check;
+AI authentication/credit errors need the Console's key, expiry, workspace and
+usage settings checked. Do not paste complete tokens into error reports.
 
 ### 3. Install backend dependencies and prepare the data
 

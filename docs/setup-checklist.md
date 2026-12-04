@@ -11,6 +11,8 @@ to confirm a fresh local installation is ready.
 - Paste your own tokens, or tokens shared with you separately, into the matching
   variables. Include the public Mapbox token value, not its account label. Leave
   unused AI provider keys empty. Never commit local environment files.
+- If no token was shared, follow [Mapbox token creation](../README.md#create-your-own-mapbox-token)
+  and [Claude key creation](../README.md#create-your-own-claude-api-key).
 - Confirm the Mapbox token permits the frontend URL you will open. If a shared
   token returns 403, ask its owner to check permissions and URL restrictions.
 - Install the locked backend dependencies and run official data setup. For offline
