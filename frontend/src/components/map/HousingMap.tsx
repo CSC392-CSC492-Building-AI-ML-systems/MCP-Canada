@@ -2,10 +2,12 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import LocationSearch from "./LocationSearch";
+import type { ComponentProps } from "react";
 import MapView from "./MapView";
 import type { ExplorationSelection } from "@/components/explorer/types";
 import { findBoundary, loadBoundaries, type Boundaries } from "@/lib/boundaries";
 import { MAPBOX_TOKEN, placeFromSearch, type Place } from "@/lib/mapbox";
+import { aerialDatasetForTimelineYear } from "@/lib/historicalImagery";
 import { loadPopulation, POPULATION_SCALE, type PopulationLayer } from "@/lib/population";
 import { readAmenityLayers, readShowBoundaries, readShowCommute, readShowLandUse, readShowPopulation, subscribeMapPreferences, writeAmenityLayers, writeShowBoundaries, writeShowCommute, writeShowLandUse, writeShowPopulation } from "@/lib/mapPreferences";
 import { commuteBands, commuteShading, COMMUTE_COLORS, COMMUTE_NO_DATA } from "@/lib/commuteRange";
@@ -28,12 +30,13 @@ const OUTSIDE_NOTICE = "This location is outside the loaded neighbourhood bounda
 /** Map and location search for the housing explorer's map slot. Outlines the
  * active boundary set and highlights the selected neighbourhood;
  * clicking a neighbourhood, or searching an address inside one, selects it.
- * Neighbourhoods can be shaded by population for the selected Census year, or by the
- * present-day commute from each one to the work or school address in the user's profile. */
-export default function HousingMap({ selection, onSelectionChange }: {
+ * Neighbourhoods are shaded by population for the selected Census year. */
+export default function HousingMap({ selection, onSelectionChange, timelineYear, hasCensus, historicalPhotoGroups, onPhotoViewport }: {
   selection: ExplorationSelection | null;
+  timelineYear: number;
+  hasCensus: boolean;
   onSelectionChange: (selection: ExplorationSelection) => void;
-}) {
+} & Pick<ComponentProps<typeof MapView>, "historicalPhotoGroups" | "onPhotoViewport">) {
   // A place chosen on the landing page arrives in the URL. Its neighbourhood, if it
   // has one, is already selected by the workspace from ?neighbourhood=.
   const [selected, setSelected] = useState<{ place: Place; geographyId: string | undefined } | null>(() => {
@@ -49,20 +52,24 @@ export default function HousingMap({ selection, onSelectionChange }: {
   const [loaded, setLoaded] = useState<{ setId: string; data: Boundaries } | null>(null);
   // Ignore outlines from a previous boundary set while the new one loads.
   const boundaries = loaded && loaded.setId === selection?.boundarySetId ? loaded.data : null;
+  const [showAerial, setShowAerial] = useState(false);
+  const historicalDataset = showAerial ? aerialDatasetForTimelineYear(timelineYear) : undefined;
   const [show3d, setShow3d] = useState(true);
   const [showTransit, setShowTransit] = useState(true);
   // Remembered per browser; the server render always starts with outlines shown.
   const showBoundaries = useSyncExternalStore(subscribeMapPreferences, readShowBoundaries, () => true);
-  const showPopulation = useSyncExternalStore(subscribeMapPreferences, readShowPopulation, () => true);
-  const showLandUse = useSyncExternalStore(subscribeMapPreferences, readShowLandUse, () => false);
-  const showCommute = useSyncExternalStore(subscribeMapPreferences, readShowCommute, () => false);
-  // Zoning, population and commute colour the same areas, so only one is shown at a time.
-  function colourBy(layer: "population" | "land-use" | "commute" | null) {
-    writeShowPopulation(layer === "population"); writeShowLandUse(layer === "land-use"); writeShowCommute(layer === "commute");
+  const prefersPopulation = useSyncExternalStore(subscribeMapPreferences, readShowPopulation, () => true);
+  const prefersLandUse = useSyncExternalStore(subscribeMapPreferences, readShowLandUse, () => false);
+  const prefersCommute = useSyncExternalStore(subscribeMapPreferences, readShowCommute, () => false);
+  const showPopulation = !showAerial && prefersPopulation;
+  const showLandUse = !showAerial && !showPopulation && prefersLandUse;
+  const showCommute = !showAerial && !showPopulation && !showLandUse && prefersCommute;
+  function selectOverlay(layer: "aerial" | "population" | "land-use" | "commute" | null) {
+    setShowAerial(layer === "aerial");
+    writeShowPopulation(layer === "population");
+    writeShowLandUse(layer === "land-use");
+    writeShowCommute(layer === "commute");
   }
-  const togglePopulation = () => colourBy(showPopulation ? null : "population");
-  const toggleLandUse = () => colourBy(showLandUse ? null : "land-use");
-  const toggleCommute = () => colourBy(showCommute ? null : "commute");
   const amenityLayers = useSyncExternalStore(subscribeMapPreferences, readAmenityLayers, () => "");
   const enabledAmenities = useMemo(() => AMENITY_LAYERS.map((l) => l.category).filter((c) => amenityLayers.split(",").includes(c)), [amenityLayers]);
   const selectedFeature = boundaries?.features.find((f) => f.properties.geography_id === selection?.geographyId);
@@ -121,7 +128,7 @@ export default function HousingMap({ selection, onSelectionChange }: {
   const commuteLayer = useMemo(() => commuteOn && trip && tripState?.status === "ready"
     ? commuteShading(Object.fromEntries(commutePlaces.map((p) => [p.id, tripMinutes(tripState, p.id)])), profile?.trip ?? 0, DESTINATION_LABELS[trip].toLowerCase()) : null,
   [commuteOn, trip, tripState, commutePlaces, profile?.trip]);
-  const populationKey = selection ? `${selection.boundarySetId}:${selection.year}` : "";
+  const populationKey = selection && hasCensus ? `${selection.boundarySetId}:${selection.year}` : "";
   const [population, setPopulation] = useState<{ key: string; layer?: PopulationLayer; error?: string } | null>(null);
   // Only shade with numbers for the boundary set and year on screen, never stale ones.
   const current = population?.key === populationKey ? population : null;
@@ -145,14 +152,14 @@ export default function HousingMap({ selection, onSelectionChange }: {
   useEffect(() => {
     const setId = selection?.boundarySetId, year = selection?.year;
     // Nothing is fetched while the shading is turned off.
-    if (!setId || !year || !showPopulation) return;
+    if (!setId || !year || !showPopulation || !hasCensus) return;
     const abort = new AbortController();
     const key = `${setId}:${year}`;
     loadPopulation(setId, year, abort.signal)
-      .then((layer) => setPopulation({ key, layer }))
+      .then((layer) => { if (!abort.signal.aborted) setPopulation({ key, layer }); })
       .catch((e) => { if (!abort.signal.aborted) setPopulation({ key, error: e.message }); });
     return () => abort.abort();
-  }, [selection?.boundarySetId, selection?.year, showPopulation]);
+  }, [selection?.boundarySetId, selection?.year, showPopulation, hasCensus]);
 
   function onPlace(place: Place) {
     // Only the active boundary set is searched; a point is never mapped to another set.
@@ -171,11 +178,13 @@ export default function HousingMap({ selection, onSelectionChange }: {
   const nearbyLayers = [...AMENITY_LAYERS, PARKS_LAYER];
   const isNearbyOn = (category: string) => category === PARKS_LAYER.category ? showParks : enabledAmenities.includes(category as AmenityCategory);
   const layerGroups: LayerGroup[] = [
-    { title: "Colour the map by", counted: true, items: [
-      { id: "population", label: "Population", hint: "For the year on the timeline", checked: showPopulation, onChange: togglePopulation },
-      { id: "land-use", label: "Land use", hint: "City zoning in the selected area, present day", checked: showLandUse, onChange: toggleLandUse },
+    { title: "Imagery and overlays", counted: true, items: [
+      { id: "aerial", label: "Aerial imagery", checked: showAerial, onChange: () => selectOverlay(showAerial ? null : "aerial"),
+        hint: historicalDataset && historicalDataset.year !== timelineYear ? `Showing ${historicalDataset.year} imagery for ${timelineYear}` : "For the year on the timeline" },
+      { id: "population", label: "Population", hint: "For the year on the timeline", checked: showPopulation, onChange: () => selectOverlay(showPopulation ? null : "population") },
+      { id: "land-use", label: "Land use", hint: "City zoning in the selected area, present day", checked: showLandUse, onChange: () => selectOverlay(showLandUse ? null : "land-use") },
       { id: "commute", label: "Commute time", hint: trip ? `To ${DESTINATION_LABELS[trip].toLowerCase()} by ${travelMode.toLowerCase()}, present day` : "Add a destination in your profile",
-        checked: commuteOn, onChange: toggleCommute, disabled: !trip },
+        checked: commuteOn, onChange: () => selectOverlay(commuteOn ? null : "commute"), disabled: !trip },
     ] },
     { title: "Nearby places", counted: true, items: nearbyLayers.map(({ category, label, color }) => ({
       id: category, label, swatch: color, checked: isNearbyOn(category), onChange: () => toggleLayer(category) })) },
@@ -183,7 +192,6 @@ export default function HousingMap({ selection, onSelectionChange }: {
       { id: "boundaries", label: "Neighbourhood outlines", checked: showBoundaries, onChange: () => writeShowBoundaries(!showBoundaries) },
       { id: "3d", label: "3D buildings", checked: show3d, onChange: () => setShow3d((v) => !v) },
       { id: "transit-labels", label: "Transit labels", checked: showTransit, onChange: () => setShowTransit((v) => !v) },
-      { id: "historic", label: "Historic imagery", hint: "Not available yet", checked: false, onChange: () => {}, disabled: true },
     ] },
   ];
   const activeNearby = nearbyLayers.filter((l) => isNearbyOn(l.category));
@@ -194,11 +202,16 @@ export default function HousingMap({ selection, onSelectionChange }: {
     return { name: selectedName, text: layer.describe(value), band: value === null ? null : bandOf(value, layer.breaks) };
   };
   const legendSections: LegendSection[] = [
+    ...(historicalDataset ? [{
+      id: "historical", title: `${historicalDataset.year} · ${historicalDataset.title}`,
+      content: <>{historicalDataset.year !== timelineYear && <p>Showing {historicalDataset.year} imagery for the {timelineYear} timeline year.</p>}<a href={historicalDataset.source} target="_blank" rel="noreferrer">{historicalDataset.attribution}</a></>,
+      source: historicalDataset.attribution,
+    }] : showAerial ? [{ id: "historical", title: "Aerial imagery", content: <p>No imagery for {timelineYear}. Showing the modern map.</p> }] : []),
     ...(selection && showPopulation ? [{ id: "population", title: `Population, ${selection.year}`, content: current?.layer ? <>
       <BandKey labels={POPULATION_SCALE.labels} colors={POPULATION_SCALE.colors} noData={POPULATION_SCALE.noData} noDataLabel="No data" selected={selectedOn(populationLayer)} />
       {current.layer.note && <p className={styles.legendNote}>{current.layer.note}</p>}
       <p className={styles.legendSource}>Same scale for every year. Source: {current.layer.source.publisher}, {current.layer.source.title}.</p>
-    </> : <p>{current?.error ? `Population unavailable: ${current.error}` : "Loading population…"}</p>,
+    </> : <p>{!hasCensus ? "No Census population data for this year." : current?.error ? `Population unavailable: ${current.error}` : "Loading population…"}</p>,
       source: current?.layer ? `Same scale for every year. Source: ${current.layer.source.publisher}, ${current.layer.source.title}.` : undefined }] : []),
     ...(commuteOn && tripState ? [{ id: "commute", title: `Travel to ${DESTINATION_LABELS[trip].toLowerCase()} · ${travelMode}`, content: tripState.status === "ready" ? <>
       <BandKey labels={commuteBands(profile?.trip ?? 0).labels} colors={COMMUTE_COLORS} noData={COMMUTE_NO_DATA} noDataLabel="No route found" selected={selectedOn(commuteLayer)} />
@@ -214,7 +227,7 @@ export default function HousingMap({ selection, onSelectionChange }: {
   ];
 
   return <div className={styles.stage}>
-    <MapView selected={selected?.place ?? null} boundaries={boundaries} selectedGeographyId={selection?.geographyId}
+    <MapView historicalDataset={historicalDataset} historicalPhotoGroups={historicalPhotoGroups} onPhotoViewport={onPhotoViewport} selected={selected?.place ?? null} boundaries={boundaries} selectedGeographyId={selection?.geographyId}
       onGeographyClick={(geographyId) => { if (selection) onSelectionChange({ ...selection, geographyId }); }}
       onPlaceDismiss={() => { setSelected(null); setNotice(""); }}
       show3dObjects={show3d} showTransit={showTransit} showBoundaries={showBoundaries} amenities={points} landUse={showLandUse ? landUseResult?.landUse?.features : null} parks={showParks ? parksResult?.parks?.outlines : null} shading={showPopulation ? populationLayer : commuteLayer} className={styles.map} />

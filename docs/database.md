@@ -16,9 +16,10 @@ backend/.venv/bin/python backend/manage.py check
 backend/.venv/bin/python backend/manage.py test api
 ```
 
-Direct Django/import commands read shell variables. `scripts/start-all.sh` sources
-`backend/.env` for its child processes; manual commands need the environment loaded
-first ([instructions](running-locally.md#environment-files-and-loading)). Optionally export `DJANGO_DB_PATH` to
+Django loads `backend/.env` automatically, with `backend/api/.env` as a fallback
+when that file is absent; existing process variables take precedence.
+`scripts/start-all.sh` also sources the main file for its child processes.
+Standalone data setup needs custom database variables exported before it starts ([instructions](running-locally.md#environment-files-and-loading)). Optionally export `DJANGO_DB_PATH` to
 an absolute SQLite file path. Back up that file while writers are stopped. Keep
 local files out of Git. Production should choose managed PostgreSQL and adapt the
 Django DATABASES setting using environment variables before multi-user deployment.

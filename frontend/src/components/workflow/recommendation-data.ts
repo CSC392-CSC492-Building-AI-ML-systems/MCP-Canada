@@ -1,7 +1,7 @@
 import type { Catalog } from "../explorer/data";
 import type { NeighbourhoodProfile } from "../explorer/types";
-import { commuteTimes, isTravelMode } from "@/lib/routing";
-import { neighbourhoodOrigins } from "./commutes";
+import { isTravelMode } from "@/lib/routing";
+import { commuteTimesCached, neighbourhoodOrigins } from "./commutes";
 import { loadComparisonExtras, type ComparisonExtras } from "./comparison-extras";
 import type { CostRow } from "./recommendations";
 import type { Trips } from "./scoring";
@@ -58,7 +58,8 @@ export async function loadTripTimes(ids: string[], profile: SearchProfile, signa
   const origins = await neighbourhoodOrigins(ids.map(id => ({ id, boundarySetId: "toronto-158" })));
   for (const [trip, point] of destinations) {
     for (let i = 0; i < origins.length; i += ORIGINS_PER_REQUEST) {
-      const times = await commuteTimes(mode, origins.slice(i, i + ORIGINS_PER_REQUEST), [point!.lng, point!.lat], signal);
+      // Cached, so the details panel can show these times for a recommended place without routing it again.
+      const times = await commuteTimesCached(mode, origins.slice(i, i + ORIGINS_PER_REQUEST), point!, signal);
       for (const [id, commute] of Object.entries(times.byId)) if (result[id]) result[id][trip] = commute.minutes;
     }
   }

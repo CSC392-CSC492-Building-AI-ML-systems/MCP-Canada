@@ -4,12 +4,17 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { HistoricalDataset } from "@/lib/historicalImagery";
 import type { Shading } from "@/lib/shading";
 import type { PopulationLayer } from "@/lib/population";
 
-const seen = vi.hoisted(() => ({ shading: [] as (Shading | null | undefined)[] }));
+const seen = vi.hoisted(() => ({ shading: [] as (Shading | null | undefined)[], aerial: undefined as number | undefined }));
 vi.mock("./MapView", () => ({
-  default: ({ shading }: { shading?: Shading | null }) => { seen.shading.push(shading); return null; },
+  default: ({ shading, historicalDataset }: { shading?: Shading | null; historicalDataset?: HistoricalDataset }) => {
+    seen.shading.push(shading);
+    seen.aerial = historicalDataset?.year;
+    return null;
+  },
 }));
 vi.mock("./LocationSearch", () => ({ default: () => null }));
 vi.mock("@/lib/mapbox", async (importOriginal) => ({ ...await importOriginal<object>(), MAPBOX_TOKEN: "test-token" }));
@@ -42,9 +47,9 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-async function showYear(year: number) {
+async function showYear(year: number, hasCensus = true) {
   await act(async () => {
-    root.render(createElement(HousingMap, { selection: { boundarySetId: "toronto-158", geographyId: "n1", year }, onSelectionChange: () => {} }));
+    root.render(createElement(HousingMap, { selection: { boundarySetId: "toronto-158", geographyId: "n1", year }, timelineYear: year, hasCensus, onSelectionChange: () => {} }));
   });
 }
 const latest = () => seen.shading.at(-1);
@@ -75,4 +80,38 @@ it("shows no shading, rather than the previous year's, while the new year loads"
   expect(legend()).toContain("Loading population");
   await act(async () => finish());
   expect(latest()?.values).toEqual({ n1: 20160 });
+});
+
+it("allows one imagery or overlay selection at a time and falls back for a missing year", async () => {
+  await showYear(2021);
+  expect(seen.aerial).toBeUndefined();
+  await act(async () => container.querySelector<HTMLButtonElement>("button[aria-controls]")!.click());
+  const layers = [...container.querySelectorAll<HTMLLabelElement>('[aria-label="Map layers"] label')];
+  const aerialIndex = layers.findIndex(label => label.textContent?.startsWith("Aerial imagery"));
+  expect(layers[aerialIndex + 1].textContent).toMatch(/^Population/);
+  await act(async () => layers[aerialIndex].querySelector("input")!.click());
+  expect(seen.aerial).toBe(2021);
+  expect(latest()).toBeNull();
+  expect(layers[aerialIndex + 1].querySelector("input")!.checked).toBe(false);
+
+  await showYear(2001);
+  expect(seen.aerial).toBe(2003);
+  expect(legend()).toContain("Showing 2003 imagery for the 2001 timeline year.");
+  await showYear(2006);
+  expect(seen.aerial).toBe(2005);
+  expect(legend()).toContain("Showing 2005 imagery for the 2006 timeline year.");
+
+  await showYear(2000, false);
+  expect(seen.aerial).toBe(2003);
+  expect(latest()).toBeNull();
+  expect(population.loadPopulation).toHaveBeenCalledTimes(1);
+  expect(legend()).toContain("Showing 2003 imagery for the 2000 timeline year.");
+
+  await showYear(2009, false);
+  expect(seen.aerial).toBe(2009);
+  await showYear(2021);
+  await act(async () => layers[aerialIndex + 1].querySelector("input")!.click());
+  expect(seen.aerial).toBeUndefined();
+  expect(layers[aerialIndex].querySelector("input")!.checked).toBe(false);
+  expect(latest()?.values).toEqual({ n1: 20210 });
 });

@@ -29,9 +29,11 @@ not an untrusted downloaded pickle. The startup script builds it only when missi
 |---|---|
 | `scripts/start-all.sh` | Sources `backend/.env`, then launches both services; sets frontend `BACKEND_URL` to its selected backend port |
 | Next.js (`npm run dev` / build) | Reads `frontend/.env.local` |
-| Django `manage.py`, data setup script, evaluation commands | Read shell environment only; do not automatically read `backend/.env` |
+| Django `manage.py` commands, including evaluation | Load `backend/.env` through Django settings; use `backend/api/.env` only if the main file is absent; existing process variables win |
+| Standalone `backend/scripts/setup_official_data.py` | Reads process environment when choosing the target database; export custom `DJANGO_DB_PATH` before running |
 
-To load backend values for manual commands (bash/zsh, trusted local file):
+To load backend values for standalone scripts or explicitly into the terminal
+(bash/zsh, trusted local file):
 
 ```sh
 set -a
@@ -93,9 +95,9 @@ backend\.venv\Scripts\python backend/manage.py data_inventory
 backend\.venv\Scripts\python backend/manage.py build_transit_index
 ```
 
-Copy the examples only once; edit existing files rather than overwrite them. Next.js
-reads its `.env.local`, but PowerShell does not source the shell-style backend file.
-Set the required backend values in the terminal that launches Django:
+Copy the examples only once; edit existing files rather than overwrite them. Next.js reads `frontend/.env.local` and Django reads `backend/.env` automatically.
+You can instead override backend values in the PowerShell terminal that launches
+Django (these assignments are optional if the keys are already in `backend/.env`):
 
 ```powershell
 $env:ANTHROPIC_API_KEY = 'REPLACE_WITH_YOUR_PROVIDER_KEY'

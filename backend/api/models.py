@@ -95,3 +95,35 @@ class MCPCacheEntry(models.Model):
     source_url = models.URLField(max_length=1000, blank=True)
     source_timestamp = models.DateTimeField(null=True, blank=True)
     fetched_at = models.DateTimeField()
+
+
+class HistoricalPhoto(models.Model):
+    """A rights-reviewed Toronto photograph. Image bytes remain at the provider."""
+    id = models.SlugField(primary_key=True, max_length=120)
+    title = models.CharField(max_length=300)
+    description = models.TextField(blank=True)
+    captured_from = models.DateField()
+    captured_to = models.DateField()
+    latitude = models.DecimalField(max_digits=9, decimal_places=6)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6)
+    image_url = models.URLField(max_length=1500, unique=True)
+    thumbnail_url = models.URLField(max_length=1500)
+    source_url = models.URLField(max_length=1500)
+    provider = models.CharField(max_length=40)
+    attribution = models.CharField(max_length=500)
+    licence = models.CharField(max_length=100)
+    licence_url = models.URLField(max_length=1500)
+    context = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["captured_from", "captured_to"], name="photo_capture_dates"),
+            models.Index(fields=["longitude", "latitude"], name="photo_coordinates"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(captured_from__gte="1980-01-01", captured_to__lte="2026-12-31",
+                            captured_from__lte=models.F("captured_to")),
+                name="photo_capture_in_scope",
+            ),
+        ]

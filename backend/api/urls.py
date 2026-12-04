@@ -1,7 +1,9 @@
 from django.urls import path
+from .historical_photos import historical_photos
 from .views import boundaries, cpi_affordability_trend, cpi_annual, cpi_census_adjust, cpi_convert, cpi_convert_month, cpi_latest, cpi_rates, cpi_real_change, cpi_series, land_use_view, parks_nearby, catalog, comparison, health, mcp_canada_cpi, observations, observations_batch, places, teacher_ask, transit_commute
 
 urlpatterns = [
+    path("historical-photos/", historical_photos, name="historical-photos"),
     path("health/", health, name="health"),
     path("catalog/", catalog, name="catalog"),
     path("observations/", observations, name="observations"),

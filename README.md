@@ -154,8 +154,10 @@ between quotes with the complete token. Do not include a token's account label.
 
 After completing the remaining setup steps, start `./scripts/start-all.sh`. If it
 is already running, press Ctrl+C and start it again after saving your changes.
-The script loads backend variables; Next.js loads the frontend file. Direct
-`manage.py` commands need shell variables loaded separately as explained below.
+The script loads backend variables; Next.js loads the frontend file. Django `manage.py` commands also load `backend/.env` automatically (falling back to
+`backend/api/.env` only if the main file is absent); existing shell variables take
+precedence. The standalone data-setup script needs custom database variables
+exported explicitly as explained below.
 
 Check the map at `/housing/` and try one short AI question after the data/MCP setup
 is complete. Mapbox 401/403 errors usually need a token or URL-permission check;
