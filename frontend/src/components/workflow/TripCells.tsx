@@ -1,12 +1,13 @@
 import { clockLabel, routeSummary } from "@/lib/routing";
+import { DESTINATION_LABELS } from "./state";
 import type { Trip, TripState } from "./commutes";
 
-const destinationName: Record<Trip, string> = { work: "workplace", school: "school" };
+
 
 /** Caption under a trip row heading: how the times were found, or why they are missing. */
 export function tripNote(trip: Trip, state: TripState): string {
   switch (state.status) {
-    case "no-destination": return `Choose a ${destinationName[trip]} address in your profile`;
+    case "no-destination": return `Choose an address for ${DESTINATION_LABELS[trip].toLowerCase()} in your profile`;
     case "loading": return "Calculating travel times…";
     case "error": return state.message;
     case "ready": {

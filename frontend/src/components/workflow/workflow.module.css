@@ -40,6 +40,8 @@
 .compareTable tbody th small,.compareTable td small { display: block; font-size: 10px; font-weight: 400; color: #646659; margin-top: 2px; }
 .compareTable tbody tr:nth-child(even) { background: #f3f2e9; }
 .compareTable td.best { color: #295738; background: #e6ecdd; font-weight: 700; }
+.bestTag { display: inline-block; margin-left: 6px; padding: 1px 6px; border: 1px solid #295738; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 1.4; vertical-align: 1px; }
+.bestTag::before { content: "✓ "; }
 .evidenceCard { padding: 18px; border: 1px solid #d6cfba; border-radius: 10px; background: #fbfbf9; margin: 20px 0; }
 .evidenceCard h2 { margin-top: 0; }
 .evidenceCard p { font-size: 12px; color: #646659; }

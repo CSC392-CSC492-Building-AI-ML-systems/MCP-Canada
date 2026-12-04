@@ -3,7 +3,7 @@ export type SearchProfile = {
   version: 1; income: string; rent: string; mode: string;
   work: string; school: string; trip: number; priorities: number[]; weights: number[];
   interests: string[]; notes: string; bedrooms?: string;
-  /** Coordinates of the chosen work and school addresses; absent or null when none was picked. */
+  /** Coordinates of the two chosen destinations. Legacy work/school keys keep existing saved profiles compatible. */
   workPoint?: GeoPoint | null; schoolPoint?: GeoPoint | null;
 };
 export type GeoPoint = { lng: number; lat: number };
@@ -12,6 +12,16 @@ export function isGeoPoint(value: unknown): value is GeoPoint {
   const p = value as GeoPoint | null;
   return !!p && typeof p === "object" && Number.isFinite(p.lng) && Number.isFinite(p.lat)
     && p.lat >= 43.4 && p.lat <= 44.05 && p.lng >= -79.9 && p.lng <= -78.9;
+}
+/** Typed destinations still need a suggestion with valid coordinates before routing. */
+export function unresolvedDestinations(profile: SearchProfile | null): ("work" | "school")[] {
+  if (!profile) return [];
+  return (["work", "school"] as const).filter(trip => profile[trip].trim() && !isGeoPoint(profile[`${trip}Point`]));
+}
+/** UI labels for the two regular destinations; storage keys stay compatible with existing profiles. */
+export const DESTINATION_LABELS = { work: "Destination 1", school: "Destination 2" } as const;
+export function destinationSummary(profile: SearchProfile | null, trip: keyof typeof DESTINATION_LABELS): string {
+  return profile?.[trip].trim() || DESTINATION_LABELS[trip];
 }
 /** Lifestyle priorities; a profile stores up to three of these by index. */
 export const LIFESTYLE_OPTIONS = [

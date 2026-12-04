@@ -14,7 +14,7 @@ import { commuteBands, commuteShading, COMMUTE_COLORS, COMMUTE_NO_DATA } from "@
 import { clockLabel, isTravelMode } from "@/lib/routing";
 import { bandOf, type Shading } from "@/lib/shading";
 import { tripMinutes, useCommutes } from "@/components/workflow/commutes";
-import { parseProfile, PROFILE_KEY, readSession, subscribeSession } from "@/components/workflow/state";
+import { DESTINATION_LABELS, parseProfile, PROFILE_KEY, readSession, subscribeSession } from "@/components/workflow/state";
 import { LandUseKey, useLandUse } from "./LandUseLegend";
 import { LayersPanel, type LayerGroup } from "./LayersPanel";
 import { BandKey, MapLegend, type LegendSection } from "./MapLegend";
@@ -126,7 +126,7 @@ export default function HousingMap({ selection, onSelectionChange, timelineYear,
   const tripState = trip ? commutes[trip] : null;
   const travelMode = profile && isTravelMode(profile.mode) ? profile.mode : "Transit";
   const commuteLayer = useMemo(() => commuteOn && trip && tripState?.status === "ready"
-    ? commuteShading(Object.fromEntries(commutePlaces.map((p) => [p.id, tripMinutes(tripState, p.id)])), profile?.trip ?? 0, trip) : null,
+    ? commuteShading(Object.fromEntries(commutePlaces.map((p) => [p.id, tripMinutes(tripState, p.id)])), profile?.trip ?? 0, DESTINATION_LABELS[trip].toLowerCase()) : null,
   [commuteOn, trip, tripState, commutePlaces, profile?.trip]);
   const populationKey = selection && hasCensus ? `${selection.boundarySetId}:${selection.year}` : "";
   const [population, setPopulation] = useState<{ key: string; layer?: PopulationLayer; error?: string } | null>(null);
@@ -183,7 +183,7 @@ export default function HousingMap({ selection, onSelectionChange, timelineYear,
         hint: historicalDataset && historicalDataset.year !== timelineYear ? `Showing ${historicalDataset.year} imagery for ${timelineYear}` : "For the year on the timeline" },
       { id: "population", label: "Population", hint: "For the year on the timeline", checked: showPopulation, onChange: () => selectOverlay(showPopulation ? null : "population") },
       { id: "land-use", label: "Land use", hint: "City zoning in the selected area, present day", checked: showLandUse, onChange: () => selectOverlay(showLandUse ? null : "land-use") },
-      { id: "commute", label: "Commute time", hint: trip ? `To your ${trip} address by ${travelMode.toLowerCase()}, present day` : "Add a work or school address in your profile",
+      { id: "commute", label: "Commute time", hint: trip ? `To ${DESTINATION_LABELS[trip].toLowerCase()} by ${travelMode.toLowerCase()}, present day` : "Add a destination in your profile",
         checked: commuteOn, onChange: () => selectOverlay(commuteOn ? null : "commute"), disabled: !trip },
     ] },
     { title: "Nearby places", counted: true, items: nearbyLayers.map(({ category, label, color }) => ({
@@ -213,7 +213,7 @@ export default function HousingMap({ selection, onSelectionChange, timelineYear,
       <p className={styles.legendSource}>Same scale for every year. Source: {current.layer.source.publisher}, {current.layer.source.title}.</p>
     </> : <p>{!hasCensus ? "No Census population data for this year." : current?.error ? `Population unavailable: ${current.error}` : "Loading population…"}</p>,
       source: current?.layer ? `Same scale for every year. Source: ${current.layer.source.publisher}, ${current.layer.source.title}.` : undefined }] : []),
-    ...(commuteOn && tripState ? [{ id: "commute", title: `Commute to ${trip} · ${travelMode}`, content: tripState.status === "ready" ? <>
+    ...(commuteOn && tripState ? [{ id: "commute", title: `Travel to ${DESTINATION_LABELS[trip].toLowerCase()} · ${travelMode}`, content: tripState.status === "ready" ? <>
       <BandKey labels={commuteBands(profile?.trip ?? 0).labels} colors={COMMUTE_COLORS} noData={COMMUTE_NO_DATA} noDataLabel="No route found" selected={selectedOn(commuteLayer)} />
       <p className={styles.legendSource}>{tripState.result.arriveBy ? `Weekday schedule, arriving by ${clockLabel(tripState.result.arriveBy)}. ` : ""}{tripState.result.method}</p>
     </> : <p>{tripState.status === "error" ? `Commute times unavailable: ${tripState.message}` : "Calculating travel times for every neighbourhood…"}</p>,

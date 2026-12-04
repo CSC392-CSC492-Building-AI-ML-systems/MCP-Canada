@@ -14,13 +14,11 @@ it("offers the two workflow branches from the choice page", () => {
   expect(html).toContain("Fill out my preferences");
   expect(html).toContain("Skip for now");
 });
-it("profile has a real submit action and working comparison navigation", () => {
+it("profile waits for saved preferences before mounting its autosaving form", () => {
   const html = renderToStaticMarkup(createElement(ProfilePage));
-  expect(html).toContain('type="submit"');
-  expect(html).toContain("Find my neighbourhoods");
-  expect(html).toMatch(/href="\/housing\/compare\/?"/);
-  expect(html).not.toContain('aria-disabled="true"');
-  expect(html).not.toMatch(/bedrooms?/i);
+  expect(html).toContain('role="status"');
+  expect(html).toContain('Loading saved profile');
+  expect(html).not.toContain('<form');
 });
 it("comparison navigation leads back to the map and the editable profile", () => {
   const html = renderToStaticMarkup(createElement(WorkflowHeader, { compare: true }));
