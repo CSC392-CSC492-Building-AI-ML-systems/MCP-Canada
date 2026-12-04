@@ -1,6 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { loadCostRows } from "./recommendation-data";
+import { loadCostRows, loadTripTimes } from "./recommendation-data";
 import type { Catalog } from "../explorer/data";
+const routing = vi.hoisted(() => ({ commuteTimes: vi.fn(), neighbourhoodOrigins: vi.fn() }));
+vi.mock("@/lib/routing", async original => ({ ...await original<object>(), commuteTimes: routing.commuteTimes }));
+// Keep the real travel-time cache (it calls the mocked `commuteTimes` above); only the boundary lookup is faked.
+vi.mock("./commutes", async original => ({ ...await original<object>(), neighbourhoodOrigins: routing.neighbourhoodOrigins }));
 const catalog: Catalog = {
   sources: [{ id: "census-2021-reviewed", title: "Test", publisher: "Test", url: "https://example.org", coverage: "Test" }],
   indicators: [], geographies: [{ id: "toronto-158-2", name: "Test place", code: "2", geography_set_id: "toronto-158", geography_set__kind: "neighbourhood", geography_set__version: "158" }],
@@ -89,4 +93,31 @@ it("reports a fallback request failure instead of returning partial recommendati
     .mockResolvedValueOnce(new Response("", { status: 503 })));
 
   await expect(loadCostRows(catalog)).rejects.toThrow("Could not load housing benchmarks.");
+});
+
+
+it("routes both generic destinations separately using existing profile coordinate keys", async () => {
+  routing.commuteTimes.mockReset();
+  routing.neighbourhoodOrigins.mockResolvedValue([{ id: "n1", coordinates: [-79.4, 43.7] }]);
+  routing.commuteTimes.mockResolvedValueOnce({ byId: { n1: { minutes: 18 } } })
+    .mockResolvedValueOnce({ byId: { n1: { minutes: 37 } } });
+  const profile = { version: 1 as const, income: "", rent: "2000", mode: "Transit", work: "First workplace", school: "Second workplace",
+    workPoint: { lng: -79.38, lat: 43.65 }, schoolPoint: { lng: -79.45, lat: 43.68 }, trip: 30,
+    priorities: [], weights: [0, 3, 3, 0, 0, 0], interests: [], notes: "" };
+  const result = await loadTripTimes(["n1"], profile);
+  expect(result).toEqual({ n1: { work: 18, school: 37 } });
+  expect(routing.commuteTimes.mock.calls.map(call => call[2])).toEqual([[-79.38, 43.65], [-79.45, 43.68]]);
+  expect(routing.neighbourhoodOrigins).toHaveBeenCalledWith([{ id: "n1", boundarySetId: "toronto-158" }]);
+});
+
+it("can route destination 2 alone without inventing a destination 1 travel time", async () => {
+  routing.commuteTimes.mockReset();
+  routing.neighbourhoodOrigins.mockResolvedValue([{ id: "n1", coordinates: [-79.4, 43.7] }]);
+  routing.commuteTimes.mockResolvedValue({ byId: { n1: { minutes: null } } });
+  const profile = { version: 1 as const, income: "", rent: "2000", mode: "Walk", work: "", school: "Second workplace",
+    workPoint: null, schoolPoint: { lng: -79.45, lat: 43.68 }, trip: 30,
+    priorities: [], weights: [0, 3, 3, 0, 0, 0], interests: [], notes: "" };
+  expect(await loadTripTimes(["n1"], profile)).toEqual({ n1: { school: null } });
+  expect(routing.commuteTimes).toHaveBeenCalledTimes(1);
+  expect(routing.commuteTimes.mock.calls[0][0]).toBe("Walk");
 });

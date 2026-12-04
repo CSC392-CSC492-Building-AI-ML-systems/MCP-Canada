@@ -1,15 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
-import { LIFESTYLE_OPTIONS, PROFILE_KEY, RECOMMENDED_KEY, clearProfile, parseProfile, profileForSave, readSession, safeReturnTo, subscribeSession, writeSession, type GeoPoint, type HeldField, type SearchProfile } from '@/components/workflow/state';
+import { DESTINATION_LABELS, LIFESTYLE_OPTIONS, PROFILE_KEY, RECOMMENDED_KEY, clearProfile, parseProfile, profileForSave, readSession, safeReturnTo, subscribeSession, unresolvedDestinations, writeSession, type GeoPoint, type HeldField, type SearchProfile } from '@/components/workflow/state';
 import AddressField from '@/components/map/AddressField';
 import styles from '../data/profile.module.css';
 
 const lifestyleOptions = LIFESTYLE_OPTIONS;
 const historyOptions = ['Community stories', 'Transport & growth', 'Buildings & heritage'];
-const factors = ['Affordability', 'Commute to work', 'School distance', 'Nearby amenities', 'Safety', 'Lifestyle match'];
+const factors = ['Affordability', 'Travel to destination 1', 'Travel to destination 2', 'Nearby amenities', 'Safety', 'Lifestyle match'];
 const modes = ['Transit', 'Walk', 'Bike', 'Drive'];
 const samples = [
   { name: 'The Wilsons · newcomer family', income: '96000', rent: '2800', trip: 45, priorities: [0, 2, 7], weights: [5, 4, 5, 3, 4, 4] },
@@ -27,33 +27,36 @@ const heldMessages: Record<HeldField, string> = {
   trip: 'trip length',
   priorities: 'lifestyle priorities (choose up to 3)',
   weights: 'factor weights',
-  work: 'work address (choose a suggestion; your previous address is still used)',
-  school: 'school address (choose a suggestion; your previous address is still used)',
+  work: 'destination 1 (choose a suggestion; your previous location is still used)',
+  school: 'destination 2 (choose a suggestion; your previous location is still used)',
 };
 
 /** What an empty form autosaves as, in profileForSave's field order. */
 const BLANK_FORM = JSON.stringify({ version: 1, income: '', rent: '', mode: 'Transit', work: '', school: '', trip: 30, priorities: [], weights: [3, 3, 3, 3, 3, 3], interests: [], notes: '', workPoint: null, schoolPoint: null } satisfies SearchProfile);
 
-/** The last profile this page autosaved, so its own writes don't reset the form mid-edit. */
-let ownWrite: string | null = null;
-/** Saves the profile and remembers it as this page's own write (kept outside the component for the hooks lint rule). */
-function saveOwnProfile(serialized: string) {
-  ownWrite = serialized;
-  writeSession(PROFILE_KEY, serialized);
-}
 const noSubscribe = () => () => {};
 const readReturnTo = () => safeReturnTo(new URLSearchParams(window.location.search).get('returnTo'));
 
 export default function ProfilePage() {
+  // Track writes only for this mounted form. A previous visit must not suppress
+  // loading saved destinations into a newly hydrated, initially empty form.
+  const [ownWrite, setOwnWrite] = useState<string | null>(null);
+  const saveOwnProfile = useCallback((serialized: string) => {
+    setOwnWrite(serialized);
+    writeSession(PROFILE_KEY, serialized);
+  }, []);
+  const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
   const raw = useSyncExternalStore(subscribeSession, () => readSession(PROFILE_KEY), () => null);
   const returnTo = useSyncExternalStore(noSubscribe, readReturnTo, () => null);
   // Remount the form only when the stored profile changes from outside it (first load, clear, another tab).
   const [form, setForm] = useState({ raw, key: 0 });
   if (raw !== form.raw) setForm({ raw, key: raw !== null && raw === ownWrite ? form.key : form.key + 1 });
   const saved = parseProfile(raw);
-  return <ProfileForm key={form.key} initial={saved} saved={saved} returnTo={returnTo} />;
+  // Do not mount an empty autosaving form while the server snapshot is still in use.
+  if (!hydrated) return <p role="status">Loading saved profile…</p>;
+  return <ProfileForm key={form.key} initial={saved} saved={saved} returnTo={returnTo} saveOwnProfile={saveOwnProfile} />;
 }
-function ProfileForm({ initial, saved, returnTo }: { initial: SearchProfile | null; saved: SearchProfile | null; returnTo: string | null }) {
+function ProfileForm({ initial, saved, returnTo, saveOwnProfile }: { initial: SearchProfile | null; saved: SearchProfile | null; returnTo: string | null; saveOwnProfile: (serialized: string) => void }) {
   const router = useRouter();
   const [sample, setSample] = useState('');
   const [income, setIncome] = useState(initial?.income ?? '');
@@ -84,9 +87,12 @@ function ProfileForm({ initial, saved, returnTo }: { initial: SearchProfile | nu
     if (parseProfile(serialized) === null || serialized === readSession(PROFILE_KEY)) return;
     if (readSession(PROFILE_KEY) === null && serialized === BLANK_FORM) return;
     saveOwnProfile(serialized);
-  }, [serialized]);
+  }, [serialized, saveOwnProfile]);
   const notSaved = held.map(field => heldMessages[field]);
-  const saveStatus = !saved && serialized === BLANK_FORM ? 'Changes save automatically as you fill in your profile.'
+  const pendingDestinations = unresolvedDestinations(draft);
+  const saveStatus = pendingDestinations.length
+    ? `Choose a suggestion for your ${pendingDestinations.map(trip => DESTINATION_LABELS[trip].toLowerCase()).join(" and ")} address to enable travel times. Typed address text alone cannot be used for routing.${held.some(field => field !== "work" && field !== "school") ? ` Other values also need attention: ${notSaved.join("; ")}.` : " Other valid changes save automatically."}`
+    : !saved && serialized === BLANK_FORM ? 'Changes save automatically as you fill in your profile.'
     : notSaved.length ? `✓ Other changes saved. Not saved yet: ${notSaved.join('; ')}.`
     : !rent.trim() ? '✓ Changes saved automatically. Add a max monthly rent to include affordability in your scores.'
     : '✓ Changes saved automatically';
@@ -164,64 +170,58 @@ function ProfileForm({ initial, saved, returnTo }: { initial: SearchProfile | nu
 
             <section className={styles.card} aria-labelledby="profile-travel">
               <h2 id="profile-travel">Getting around</h2>
-              <p>Leave either destination blank if it doesn’t apply.</p>
-              <div className={styles.fieldGrid}>
-                <AddressField label="Workplace or regular destination · optional" placeholder="Enter an address or place"
-                  text={work} point={workPoint} onChange={(text, point) => { setWork(text); setWorkPoint(point); setSample(''); setSubmitted(false); }} />
-                <AddressField label="School destination · optional" placeholder="Enter a school or address"
-                  text={school} point={schoolPoint} onChange={(text, point) => { setSchool(text); setSchoolPoint(point); setSample(''); setSubmitted(false); }} />
-              </div>
-              <div className={styles.fieldGrid}>
-                <fieldset>
-                  <legend>Travel mode</legend>
-                  <div className={styles.chips}>
-                    {modes.map(option => <button key={option} type="button" aria-pressed={mode === option}
-                      onClick={() => { setMode(option); setSample(''); setSubmitted(false); }}>{option}</button>)}
-                  </div>
-                </fieldset>
-                <div>
-                  <label>Maximum one-way trip · {trip} min
-                    <input type="range" min="0" max="120" step="5" value={trip} onChange={e => setTrip(Number(e.target.value))} />
-                  </label>
-                  <div className={styles.rangeEnds}><span>0 min</span><span>120 min</span></div>
+              <p>Type an address, then select a suggestion and wait for “Location found”. Leave either destination blank if it doesn’t apply.</p>
+              <AddressField label="Destination 1 · optional" hint="For example, your workplace, school, or another regular stop." placeholder="Enter an address or place"
+                text={work} point={workPoint} onChange={(text, point) => { setWork(text); setWorkPoint(point); setSample(''); setSubmitted(false); }} />
+              <AddressField label="Destination 2 · optional" hint="For example, a second workplace, campus, or childcare." placeholder="Enter an address or place"
+                text={school} point={schoolPoint} onChange={(text, point) => { setSchool(text); setSchoolPoint(point); setSample(''); setSubmitted(false); }} />
+              <fieldset>
+                <legend>How will you usually travel?</legend>
+                <div className={styles.chips}>
+                  {modes.map(option => <button key={option} type="button" aria-pressed={mode === option}
+                    onClick={() => { setMode(option); setSample(''); setSubmitted(false); }}>{option}</button>)}
                 </div>
-              </div>
+              </fieldset>
+              <label>Longest acceptable one-way trip: {trip} min
+                <input type="range" min="0" max="120" step="5" value={trip} onChange={e => setTrip(Number(e.target.value))} />
+              </label>
+              <div className={styles.rangeEnds}><span>0 min</span><span>120 min</span></div>
             </section>
 
-            <div className={styles.preferenceGrid}>
-              <section className={styles.card} aria-labelledby="profile-lifestyle">
-                <h2 id="profile-lifestyle">Lifestyle priorities</h2>
-                <p>Choose up to 3.</p>
-                <div className={styles.chips}>
-                  {lifestyleOptions.map((option, index) => {
-                    const selected = priorities.includes(index);
-                    return <button key={option} type="button" aria-pressed={selected}
-                      disabled={!selected && priorities.length === 3}
-                      onClick={() => {
-                        setPriorities(selected ? priorities.filter(value => value !== index) : [...priorities, index]);
-                        setSample('');
-                        setSubmitted(false);
-                      }}>{option}</button>;
-                  })}
-                </div>
-                <small aria-live="polite">{priorities.length} of 3 selected</small>
-              </section>
-              <section className={styles.card} aria-labelledby="profile-weights">
-                <h2 id="profile-weights">Recommendation weights</h2>
-                <p>Set each factor from 0 (ignore) to 5 (very important).</p>
-                <div className={styles.weights}>
-                  {factors.map((factor, index) => (
-                    <label key={factor} className={styles.weight}>
-                      <span>{factor}</span>
-                      <input type="range" min="0" max="5" value={weights[index]}
-                        onChange={e => setWeights(weights.map((value, position) => position === index ? Number(e.target.value) : value))} />
-                      <span aria-hidden="true">{weights[index]}</span>
-                    </label>
-                  ))}
-                </div>
-              </section>
+            <section className={styles.card} aria-labelledby="profile-lifestyle">
+              <h2 id="profile-lifestyle">Lifestyle priorities</h2>
+              <p>Choose up to 3.</p>
+              <div className={styles.chips}>
+                {lifestyleOptions.map((option, index) => {
+                  const selected = priorities.includes(index);
+                  return <button key={option} type="button" aria-pressed={selected}
+                    disabled={!selected && priorities.length === 3}
+                    onClick={() => {
+                      setPriorities(selected ? priorities.filter(value => value !== index) : [...priorities, index]);
+                      setSample('');
+                      setSubmitted(false);
+                    }}>{option}</button>;
+                })}
+              </div>
+              <small aria-live="polite">{priorities.length} of 3 selected</small>
+            </section>
+          </div>
 
-            </div>
+          <div className={styles.twoColumns}>
+            <section className={styles.card} id="profile-weights-section" aria-labelledby="profile-weights">
+              <h2 id="profile-weights">What matters most?</h2>
+              <p>Set each factor from 0 (ignore) to 5 (very important). A destination with weight 0 still shows its travel time but does not affect scores or recommendations.</p>
+              <div className={styles.weights}>
+                {factors.map((factor, index) => (
+                  <label key={factor} className={styles.weight}>
+                    <span>{factor}</span>
+                    <input type="range" min="0" max="5" value={weights[index]}
+                      onChange={e => setWeights(weights.map((value, position) => position === index ? Number(e.target.value) : value))} />
+                    <span aria-hidden="true">{weights[index]}</span>
+                  </label>
+                ))}
+              </div>
+            </section>
 
             <section className={styles.card} aria-labelledby="profile-history">
               <h2 id="profile-history">History and learning interests</h2>
@@ -238,16 +238,16 @@ function ProfileForm({ initial, saved, returnTo }: { initial: SearchProfile | nu
                 <textarea rows={3} value={notes} onChange={e => setNotes(e.target.value)}
                   placeholder="I enjoy learning how neighbourhoods changed over time." />
               </label>
-              <details className={styles.context}>
-                <summary>How we use your profile</summary>
-                <p>Your entries stay in this browser tab for this session. Income and notes are not sent anywhere. To find travel times, the work and school addresses you choose are looked up with Mapbox; walking, cycling and driving times also come from Mapbox, and transit trips are planned by this site&apos;s server. Neither address is stored. Clear your profile at any time.</p>
-              </details>
+              <div className={styles.context}>
+                <strong>You’re in control</strong>
+                <p>Your entries stay in this browser tab for this session. Income and notes are not sent anywhere. To find travel times, the destination addresses you choose are looked up with Mapbox; walking, cycling and driving times also come from Mapbox, and transit trips are planned by this site&apos;s server. Neither address is stored. Clear your profile at any time.</p>
+              </div>
             </section>
           </div>
 
           <section className={styles.actions} aria-labelledby="profile-actions">
-            <div><h2 id="profile-actions">Find your neighbourhood matches</h2>
-              <p>See five neighbourhoods ranked using your rent budget, commute, and weighted priorities. History interests are optional and do not affect the ranking.</p></div>
+            <div><h2 id="profile-actions">Ready to explore places that fit you?</h2>
+              <p>Find your five best-matching neighbourhoods. Each is scored on rent, trips to your two destinations, nearby amenities, safety and your lifestyle priorities, weighted the way you set above. History matching is not connected yet.</p></div>
             <div className={styles.actionButtons}>
               {returnTo && valid && <Link href={returnTo} className={styles.returnLink}>Back to comparison →</Link>}
               <button type="submit">Find my neighbourhoods →</button>

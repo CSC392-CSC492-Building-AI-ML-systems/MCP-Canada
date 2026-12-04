@@ -29,10 +29,17 @@ export default function PersonalizePage() {
               <div className={styles.sliders}><span /><span /><span /></div>
             </div>
             <h2 id="personalize-heading">Personalize my search</h2>
-            <p>Set your housing budget, commute, and neighbourhood priorities. You can leave optional questions blank.</p>
-            <Link href="/housing/profile/" className={styles.primary}>
-              Fill out my preferences <span aria-hidden="true">→</span>
-            </Link>
+            <p>Tell us what you’d look for in a neighbourhood.</p>
+            <ul className={styles.checklist}>
+              <li>Budget</li>
+              <li>Travel to your regular destinations</li>
+              <li>Everyday needs &amp; lifestyle</li>
+              <li>Your priorities &amp; history interests</li>
+            </ul>
+            <div className={styles.action}>
+              <Link href="/housing/profile/" className={styles.primary}>Fill out my preferences <span aria-hidden="true">→</span></Link>
+              <p>Optional questions can be left blank.</p>
+            </div>
           </section>
 
           <section className={styles.card} aria-labelledby="explore-heading">

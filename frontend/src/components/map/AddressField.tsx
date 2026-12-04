@@ -10,11 +10,11 @@ const DEBOUNCE_MS = 250;
 const MIN_QUERY_LENGTH = 3;
 
 type Props = {
-  label: string; placeholder: string; text: string; point: GeoPoint | null;
+  label: string; hint?: string; placeholder: string; text: string; point: GeoPoint | null;
   onChange: (text: string, point: GeoPoint | null) => void;
 };
 
-export default function AddressField({ label, placeholder, text, point, onChange }: Props) {
+export default function AddressField({ label, hint, placeholder, text, point, onChange }: Props) {
   const id = useId();
   const session = useRef(newSessionToken());
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -58,7 +58,7 @@ export default function AddressField({ label, placeholder, text, point, onChange
     <div><div className={styles.search}>
       <label htmlFor={`${id}-input`}>{label}
       <input id={`${id}-input`} value={text} placeholder={placeholder} autoComplete="off"
-        role="combobox" aria-expanded={list.length > 0} aria-controls={`${id}-list`} aria-describedby={`${id}-status`}
+        role="combobox" aria-expanded={list.length > 0} aria-controls={`${id}-list`} aria-describedby={`${id}-status${hint ? ` ${id}-hint` : ""}`}
         aria-activedescendant={list.length && active >= 0 ? `${id}-${active}` : undefined}
         onChange={e => { onChange(e.target.value, null); setOpen(true); setError(null); }}
         onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
@@ -76,6 +76,7 @@ export default function AddressField({ label, placeholder, text, point, onChange
         </li>)}
       </ul>}
     </div>
+    {hint && <p id={`${id}-hint`}>{hint}</p>}
     <small id={`${id}-status`} aria-live="polite">{error ?? status}</small></div>
   );
 }
