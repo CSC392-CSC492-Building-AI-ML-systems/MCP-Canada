@@ -5,6 +5,13 @@ and find neighbourhoods that fit a personal budget and two regular destinations.
 The project uses Next.js and React for the frontend, Django for the API, and SQLite
 for local data. An optional AI teacher uses Claude/Gemini and the separate MCP-Canada data server.
 
+# Deployed Version
+
+`https://3.97.126.123/`
+
+Please note this is a temp host as we are still waiting for the school server.
+
+# Local Version
 ## Getting started
 
 Follow the steps below in order. Commands are for **macOS/Linux with bash or zsh**;
