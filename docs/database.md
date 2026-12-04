@@ -1,13 +1,14 @@
-# Database MVP
+# Database schema and imports
 
 Uses Django ORM + SQLite to match the existing backend without a new service or
-credentials. GeoJSON polygons are stored as JSON; spatial indexing and point-in-polygon
-queries are deferred to a future PostgreSQL/PostGIS migration. No personal budgets
+credentials. GeoJSON polygons are stored as JSON; geometry queries use application-side processing. There is no PostGIS database service to install locally. No personal budgets
 or addresses are persisted. Official snapshots are loaded locally using the pipeline in official-data-import.md; no values are fabricated.
 
 ## Setup
 
-From repository root after installing backend/requirements.txt:
+For a populated demo, follow the [README quick start](../README.md) and
+[local data setup](local-data-setup.md). Migrations alone create tables, not source data.
+From the repository root after `(cd backend && uv sync --locked)`:
 
 ```sh
 backend/.venv/bin/python backend/manage.py migrate
@@ -15,7 +16,9 @@ backend/.venv/bin/python backend/manage.py check
 backend/.venv/bin/python backend/manage.py test api
 ```
 
-Django reads shell variables, not .env files. Optionally export DJANGO_DB_PATH to
+Direct Django/import commands read shell variables. `scripts/start-all.sh` sources
+`backend/.env` for its child processes; manual commands need the environment loaded
+first ([instructions](running-locally.md#environment-files-and-loading)). Optionally export `DJANGO_DB_PATH` to
 an absolute SQLite file path. Back up that file while writers are stopped. Keep
 local files out of Git. Production should choose managed PostgreSQL and adapt the
 Django DATABASES setting using environment variables before multi-user deployment.
@@ -40,8 +43,9 @@ Django DATABASES setting using environment variables before multi-user deploymen
   Missing/suppressed/not-applicable values must be null; observed zero is retained.
 - Place: release-specific amenity or transit stop ID, category, coordinates,
   snapshot date and source properties. GTFS stop IDs go in source_record_id;
-  routes/feed details may go in properties. Routes, schedules and routing are
-  deferred; stops alone do not establish transit service quality.
+  routes/feed details may go in properties. Full schedules remain in the raw GTFS file; `build_transit_index` creates the
+  separate local schedule index used for transit routing. Stops alone do not
+  establish transit service quality.
 
 ## Import pipeline
 
@@ -91,9 +95,10 @@ importer validates types, closed rings and coordinate ranges only.
 Use api.services.get_observations with explicit geography, indicator and source.
 comparable_values rejects mixed geographies/definitions/releases and unavailable
 measurements. It is intentionally conservative: reviewed comparisons across
-releases need an explicit future harmonization layer. Never sum medians, average
-percentages without denominators, or join 140 to 158 by name/code. No automatic
-boundary crosswalk is supplied. CMHC zones/CMA statistics and CPI broader-area
+releases need explicit reviewed derivation logic, such as `api/derived_census.py`. Never sum medians, average
+percentages without denominators, or join 140 to 158 by name/code. The reviewed geometric crosswalk in `backend/api/data/toronto_158_to_140.json`
+supports derivations in `api/derived_census.py`. It does not make arbitrary areas
+interchangeable: split areas cannot receive invented historical subarea values. CMHC zones/CMA statistics and CPI broader-area
 indices remain on their native geographies; never relabel them as neighbourhood
 observations. Show coverage in the UI. CPI adjustment requires an explicitly
 chosen compatible series, period and base; do not overwrite nominal observations.
@@ -110,15 +115,15 @@ Authoritative starting points (download/version/coverage still require review):
 - https://www.cmhc-schl.gc.ca/professionals/housing-markets-data-and-research/housing-data
 - https://www.statcan.gc.ca/en/subjects-start/prices_and_price_indexes/consumer_price_indexes
 
-Next source-specific adapters should be built against actual downloaded files and
-verified source codes. Start with one complete Toronto boundary version and its
-matching population/income/shelter-cost release, then add other vintages, amenities,
-GTFS stops, CPI and CMHC as separate releases. The read-only `GET /api/catalog/` endpoint exposes the imported source, geography,
+Source-specific normalization is implemented in `backend/scripts/prepare_official_data.py`.
+Use the setup wrapper for normal installations, and inspect staged rows before adding
+new reviewed indicators. The read-only `GET /api/catalog/` endpoint exposes the imported source, geography,
 and indicator metadata for the frontend data browser. `GET /api/observations/`
 requires explicit `geography_id`, `indicator_id`, and `source_id` query parameters
 and returns only observations matching all three. It never substitutes another
-release or geography. These endpoints expose imported records only; they do not
-perform cross-release harmonization or compute affordability comparisons.
+release or geography. Reviewed Census endpoint derivations use explicit boundary and source rules;
+frontend personal affordability and ranking calculations remain separate from
+the stored observations. See [architecture](architecture.md).
 
 `SourceTableRow` preserves complete source rows with a release, original locator, label,
 metadata and cells. These staging records are explicitly outside reviewed comparison

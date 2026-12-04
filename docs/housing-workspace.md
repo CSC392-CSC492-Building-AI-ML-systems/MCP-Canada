@@ -16,14 +16,19 @@ At smaller widths, panels stack and remain accessible without squeezing the map.
 Saved places persist under the existing `mcp-canada-saved-housing` localStorage key,
 with a limit of five. Select a card to commit a selection; hovering or focusing it
 previews that location. Leaving the list restores the committed selection.
-The compare action opens a local comparison dialog using one shared Census year.
-Different boundary sets cannot be compared in that dialog.
+The compare action opens the comparison workflow using explicit selections.
+Boundary and year compatibility rules remain visible in that workflow.
 
-Recommendation ranking is not implemented. `ExplorationWorkspace` accepts an
-optional `recommendedPlaces: ExplorerPlace[]` prop for the recommendation feature
-to provide up to five results (id, name, boundary, year, optional summary and score).
-The sidebar shows an empty state until real recommendations are supplied. It does
-not fill the list with the illustrative Figma neighbourhoods or fabricated scores.
+Recommendations are implemented at `/housing/recommended/`. Submitting a profile
+loads reviewed costs, current place context and destination travel times, then ranks
+candidates using the shared factor weights in `workflow/scoring.ts`. The map can show
+up to five recommended places. No illustrative Figma scores are inserted.
+
+Destination 1 and Destination 2 can each be a workplace, school or another regular
+stop. Both require a selected address suggestion for coordinates. Each has an
+independent weight; weight 0 excludes that factor from scores/recommendations while
+still showing the available travel time. Profiles live in tab session storage;
+return to the map in the same tab. Legacy work/school keys preserve existing profiles.
 
 ## Census years and boundaries
 
@@ -33,7 +38,8 @@ Every 2021 neighbourhood lies inside one earlier neighbourhood: 124 are unchange
 16 were split into 34 parts. See the README section "Comparing 2021 with earlier
 Census years" for how the links are built.
 
-- **Historical 140:** the full 2001–2021 series for every neighbourhood. For a
+- **Historical 140:** the 2001–2021 selection range for every neighbourhood,
+  with missing source cells still unavailable. For a
   neighbourhood split in 2021, the backend combines the 2021 values of its parts:
   counts are added and averages are weighted by the households they describe.
   Medians are not combined. Combined values are marked with an asterisk and a note.
@@ -41,7 +47,7 @@ Census years" for how the links are built.
   from the identical earlier area. A split neighbourhood shows "unavailable" before
   2021 and names the larger earlier neighbourhood it belonged to.
 
-Across-time comparison (`?view=across-time`) keeps one neighbourhood boundary for
+Across-time comparison (`/housing/across-time/`; the workspace also recognizes its view selection) keeps one neighbourhood boundary for
 every period. It shows average renter shelter cost, average household income and
 population for up to three chosen years. A "What changed" summary gives the dollar
 or count change and the percent change between the earliest and latest chosen
@@ -51,8 +57,8 @@ treated as zero.
 
 Rent and income use averages in every year so that all periods share one
 definition; renter shelter cost was called "gross rent" in 2001 and 2006. The 2016
-neighbourhood profile does not publish renter shelter cost. All amounts are nominal
-(not adjusted for inflation). The selected year changes the Census data, not the
+neighbourhood profile does not publish renter shelter cost. The basic Census history amounts are nominal; explicit CPI adjustment tools
+identify their basis and do not rewrite the stored nominal source values. The selected year changes the Census data, not the
 present-day basemap.
 
 ## Map layers
@@ -74,6 +80,7 @@ hidden on short maps but stay in each section's tooltip.
 | Nearby: Schools, Groceries, Transit stops, Libraries | Points for that kind of place in and up to 1 km around the selected neighbourhood. Hovering a point shows its walk. The details panel's "Everyday needs" lists the count within 1 km, the nearest place and, under "Closest walks for each", the three quickest walks of each kind. Off by default. | Yes, `mcp-canada-amenity-layers` |
 | Land use | Colours the selected neighbourhood by City zoning (By-law 569-2013), with a legend giving each category's share of its area. Zoning is what land is zoned for, not what is built, and it is present day. Turning it on turns Population off (they colour the same areas), and the other way round. Off by default. | Yes, `mcp-canada-show-land-use` |
 | Nearby: Parks | Outlines parks near the selected neighbourhood. Distances are to each park's edge. | Yes, `mcp-canada-amenity-layers` |
+| Commute time | Present-day travel time to destination 1, or destination 2 when only that destination is set. Uses the profile travel mode and limit; missing routes remain unavailable. | Yes, `mcp-canada-show-commute` |
 | Historic imagery | Shown but disabled: no data is loaded yet. | — |
 
 The remembered choices are stored in this browser's localStorage. When storage is

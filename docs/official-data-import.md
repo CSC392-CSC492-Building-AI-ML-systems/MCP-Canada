@@ -1,6 +1,8 @@
 # Official data import
 
-The local SQLite database is populated. Raw downloads live in ignored `data/raw/`;
+A fresh checkout has no populated SQLite database. Start with the
+[README quick start](../README.md) or [local data setup](local-data-setup.md).
+This page covers advanced/manual import workflows. Raw downloads live in ignored `data/raw/`;
 normalized bundles live in ignored `data/normalized/`. These are local data, not
 Git-tracked seed fixtures. `data/official-sources.json` records the exact public
 URLs, retrieval timestamps and SHA-256 digests. No API key is required.
@@ -20,9 +22,9 @@ backend/.venv/bin/python backend/manage.py data_inventory
 
 The seven pinned files provide 298 versioned neighbourhood polygons, 184 indicator
 definitions, 26,696 measurement records and 9,206 staged source rows. Refresh
-`/housing/` after importing. The timeline shows 2021 for Current 158 boundaries;
-choose Historical 140 in its boundary selector to explore 2001, 2006, 2011 and
-2016. Changing the year updates the selected Census data, not the present-day
+`/housing/` after importing. Both boundary sets offer 2001–2021 selections. Historical 140 supports reviewed
+2021 aggregation from compatible parts; Current 158 uses earlier data only for
+unchanged areas. Split neighbourhoods have no invented earlier subarea values. Changing the year updates the selected Census data, not the present-day
 Mapbox imagery. Missing and suppressed source cells remain unavailable.
 
 ## One-command setup
