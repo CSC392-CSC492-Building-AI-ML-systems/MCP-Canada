@@ -62,7 +62,8 @@ export async function commuteTimesCached(mode: TravelMode, origins: Origin[], de
     for (const [id, commute] of Object.entries(byId)) entry.byId.set(id, commute);
     timesCache.set(key, entry);
   }
-  return fromCache(key, origins.map(o => o.id), false)!;
+  // No origins (e.g. no boundary matched) means nothing was routed or cached: an empty result, never null.
+  return fromCache(key, origins.map(o => o.id), false) ?? { mode, method: "", source: null, byId: {} };
 }
 
 export function useCommutes(places: CommutePlace[], preferences: SearchProfile | null): CommuteState {
