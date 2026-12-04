@@ -50,7 +50,7 @@ def live_meta_path(raw_dir, name):
 
 def save_live_meta(raw_dir, name, item):
     meta = dict(sha256=item['sha256'], retrieved_at=item['retrieved_at'])
-    live_meta_path(raw_dir, name).write_text(json.dumps(meta, indent=2) + '\n')
+    live_meta_path(raw_dir, name).write_text(json.dumps(meta, indent=2) + '\n', encoding="utf-8")
 
 
 def load_live_meta(raw_dir, name, item):
@@ -59,7 +59,7 @@ def load_live_meta(raw_dir, name, item):
     if not path.exists():
         return
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
+    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
     if meta.get('sha256') != digest and digest == item.get('sha256'):
         # The pinned snapshot (e.g. from the release mirror): keep its pinned retrieved_at.
         meta = dict(sha256=digest, retrieved_at=item['retrieved_at'])

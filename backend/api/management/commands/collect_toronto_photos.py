@@ -145,7 +145,7 @@ class Command(BaseCommand):
                 if self.coverage:
                     self.assign_neighbourhoods()
                 photos = self.published_photos().order_by("captured_from", "id").values()
-                options["snapshot"].write_text(json.dumps(list(photos), default=str, ensure_ascii=False, indent=2)+"\n")
+                options["snapshot"].write_text(json.dumps(list(photos), default=str, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
 
     def assign_neighbourhoods(self):
         changed = []
@@ -167,7 +167,7 @@ class Command(BaseCommand):
         provider = options["provider"]
         with db:
             if options["retry_report"]:
-                urls = re.findall(r"\[Remote URL\]\((https://[^\s)]+)\)", options["retry_report"].read_text())
+                urls = re.findall(r"\[Remote URL\]\((https://[^\s)]+)\)", options["retry_report"].read_text(encoding="utf-8"))
                 db.executemany("INSERT OR IGNORE INTO asset_checks(url) VALUES (?)", ((url,) for url in urls))
             if provider in ("all", "commons"):
                 for year in (*EARLY_YEARS, *(y for y in range(2000, 2027) if y not in EARLY_YEARS)):
@@ -177,7 +177,7 @@ class Command(BaseCommand):
                 for topic in ("streetcar", "public library", "subway station", "waterfront", "public school", "architecture", "public park"):
                     enqueue(db, "search", f'Toronto "{topic}" nearcoord:30km,43.72,-79.38 filetype:bitmap')
                 if options["retry_report"]:
-                    for ref in set(re.findall(r"`commons-(\d+)`", options["retry_report"].read_text())):
+                    for ref in set(re.findall(r"`commons-(\d+)`", options["retry_report"].read_text(encoding="utf-8"))):
                         candidate(db, "commons", ref)
             seen = set()
             names = []
@@ -740,4 +740,4 @@ class Command(BaseCommand):
                     "SELECT state,detail,count(*) AS count FROM candidates GROUP BY state,detail ORDER BY count DESC")],
                 "provider_blocks":[dict(row) for row in db.execute(
                     "SELECT kind,detail,count(*) AS count FROM jobs WHERE detail!='' GROUP BY kind,detail")],
-            },indent=2)+"\n")
+            },indent=2)+"\n", encoding="utf-8")

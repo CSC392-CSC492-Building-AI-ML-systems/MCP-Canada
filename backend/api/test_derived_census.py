@@ -56,7 +56,7 @@ class BuildLinksTests(SimpleTestCase):
 
 class CommittedCrosswalkTests(SimpleTestCase):
     def test_every_2021_neighbourhood_has_one_earlier_parent(self):
-        links = json.loads(boundary_crosswalk.CROSSWALK_PATH.read_text())["links"]
+        links = json.loads(boundary_crosswalk.CROSSWALK_PATH.read_text(encoding="utf-8"))["links"]
         self.assertEqual(len(links), 158)
         self.assertEqual({link["parent"] for link in links.values()}, {f"toronto-140-{n}" for n in range(1, 141)})
         same = [c for c, link in links.items() if link["relation"] == "same"]

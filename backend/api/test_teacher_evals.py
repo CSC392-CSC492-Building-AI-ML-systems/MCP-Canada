@@ -89,11 +89,11 @@ class CorpusTests(SimpleTestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "cases.json"
             for payload in ({}, [], [{"id": "incomplete"}]):
-                path.write_text(json.dumps(payload))
+                path.write_text(json.dumps(payload), encoding="utf-8")
                 with self.subTest(payload=payload), self.assertRaises(ValueError):
                     load_cases(folder)
             item = {"id": "same", "category": "test", "question": "Hi", "context": "empty", "expected": "Unavailable"}
-            path.write_text(json.dumps([item, item]))
+            path.write_text(json.dumps([item, item]), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "Duplicate"):
                 load_cases(folder)
 
@@ -254,27 +254,27 @@ class EvaluationCommandTests(SimpleTestCase):
     def test_replay_writes_report_and_preserves_existing_file(self):
         with tempfile.TemporaryDirectory() as folder:
             responses, output = Path(folder) / "input.json", Path(folder) / "report.json"
-            responses.write_text(json.dumps({"housing-01": answer("Census 2021 rent 1376; budget 2300.")}))
+            responses.write_text(json.dumps({"housing-01": answer("Census 2021 rent 1376; budget 2300.")}), encoding="utf-8")
             args = ("--case", "housing-01", "--responses", str(responses), "--output", str(output))
             call_command("evaluate_teacher", *args, stdout=io.StringIO())
-            self.assertEqual(json.loads(output.read_text())["summary"]["checks_passed"], 1)
+            self.assertEqual(json.loads(output.read_text(encoding="utf-8"))["summary"]["checks_passed"], 1)
             with self.assertRaises(CommandError):
                 call_command("evaluate_teacher", *args)
 
     def test_replay_failures_write_report_and_fail_command(self):
         with tempfile.TemporaryDirectory() as folder:
             responses, output = Path(folder) / "input.json", Path(folder) / "report.json"
-            responses.write_text("{}")
+            responses.write_text("{}", encoding="utf-8")
             with self.assertRaises(CommandError):
                 call_command("evaluate_teacher", "--case", "housing-01", "--responses", str(responses),
                              "--output", str(output), stdout=io.StringIO())
-            self.assertEqual(json.loads(output.read_text())["summary"]["errors"], 1)
+            self.assertEqual(json.loads(output.read_text(encoding="utf-8"))["summary"]["errors"], 1)
 
     def test_replay_rejects_malformed_input(self):
         with tempfile.TemporaryDirectory() as folder:
             responses = Path(folder) / "input.json"
             for text in ("{", "[]"):
-                responses.write_text(text)
+                responses.write_text(text, encoding="utf-8")
                 with self.subTest(text=text), self.assertRaises(CommandError):
                     call_command("evaluate_teacher", "--responses", str(responses), "--output", str(Path(folder) / "out.json"))
 

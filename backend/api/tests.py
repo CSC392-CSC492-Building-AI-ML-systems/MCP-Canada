@@ -45,7 +45,7 @@ class ImportTests(TestCase):
     def run_import(self, data, **options):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)/'bundle.json'
-            path.write_text(json.dumps(data))
+            path.write_text(json.dumps(data), encoding="utf-8")
             call_command('import_dataset', str(path), **options)
 
     def test_idempotent_and_zero_and_years(self):

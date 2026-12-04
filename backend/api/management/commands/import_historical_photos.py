@@ -484,10 +484,10 @@ class Command(BaseCommand):
             raise CommandError("--year-offset must not be negative.")
         polygons = toronto_polygons()
         records = {}
-        for item in json.loads(SEED.read_text()) if SEED.exists() else []:
+        for item in json.loads(SEED.read_text(encoding="utf-8")) if SEED.exists() else []:
             records[item["id"]] = item
         if options["manifest"]:
-            for item in json.loads(options["manifest"].read_text()):
+            for item in json.loads(options["manifest"].read_text(encoding="utf-8")):
                 records[item["id"]] = item
 
         stats = Counter(seed_or_manifest_candidates=len(records))
@@ -680,12 +680,12 @@ class Command(BaseCommand):
             accepted = stored
         if options["write_catalog"]:
             values = [{field.name: getattr(photo, field.name) for field in photo._meta.fields} for photo in accepted]
-            options["write_catalog"].write_text(json.dumps(values, default=str, ensure_ascii=False, indent=2) + "\n")
+            options["write_catalog"].write_text(json.dumps(values, default=str, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         if options["url_failures"]:
-            options["url_failures"].write_text(json.dumps(failures, indent=2) + "\n")
+            options["url_failures"].write_text(json.dumps(failures, indent=2) + "\n", encoding="utf-8")
         if options["diagnostics"]:
             stats["distinct_media_candidates"] = len(records)
             stats["accepted"] = len(accepted)
             stats["failed_asset_checks"] = len(failures)
-            options["diagnostics"].write_text(json.dumps(dict(sorted(stats.items())), indent=2) + "\n")
+            options["diagnostics"].write_text(json.dumps(dict(sorted(stats.items())), indent=2) + "\n", encoding="utf-8")
         self.stdout.write(f"Verified and stored {len(accepted)} of {len(records)} distinct catalog candidates.")
