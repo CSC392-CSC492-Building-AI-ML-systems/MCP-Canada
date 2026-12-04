@@ -3,7 +3,8 @@ import { loadCostRows, loadTripTimes } from "./recommendation-data";
 import type { Catalog } from "../explorer/data";
 const routing = vi.hoisted(() => ({ commuteTimes: vi.fn(), neighbourhoodOrigins: vi.fn() }));
 vi.mock("@/lib/routing", async original => ({ ...await original<object>(), commuteTimes: routing.commuteTimes }));
-vi.mock("./commutes", () => ({ neighbourhoodOrigins: routing.neighbourhoodOrigins }));
+// Keep the real travel-time cache (it calls the mocked `commuteTimes` above); only the boundary lookup is faked.
+vi.mock("./commutes", async original => ({ ...await original<object>(), neighbourhoodOrigins: routing.neighbourhoodOrigins }));
 const catalog: Catalog = {
   sources: [{ id: "census-2021-reviewed", title: "Test", publisher: "Test", url: "https://example.org", coverage: "Test" }],
   indicators: [], geographies: [{ id: "toronto-158-2", name: "Test place", code: "2", geography_set_id: "toronto-158", geography_set__kind: "neighbourhood", geography_set__version: "158" }],
