@@ -19,9 +19,9 @@ if [[ -f "$root/backend/.env" ]]; then
   source "$root/backend/.env"
   set +a
 fi
-if [[ -z "${GEMINI_API_KEY:-}" ]]; then
-  echo 'Note: GEMINI_API_KEY is not set, so the AI teacher will use prepared explanations.' >&2
-  echo '      Add a free key to backend/.env: https://aistudio.google.com/apikey' >&2
+if [[ -z "${GEMINI_API_KEY:-}" && -z "${ANTHROPIC_API_KEY:-}" ]]; then
+  echo 'Note: no AI provider key is set; the teacher will use prepared explanations.' >&2
+  echo '      Configure ANTHROPIC_API_KEY and/or GEMINI_API_KEY in backend/.env for live AI.' >&2
 fi
 
 # Check both ports before installing dependencies or applying migrations.

@@ -1,7 +1,10 @@
 # Imported data status
 
-Loaded from 26 source snapshots into the local Django/SQLite database (counts from a fresh
-`backend/scripts/setup_official_data.py` run).
+This is a recorded inventory from the reviewed import, not a promise that a fresh
+clone already contains these rows. Git excludes the database and raw files. Follow
+the [setup guide](local-data-setup.md), then run
+`backend/.venv/bin/python backend/manage.py data_inventory` for your actual database.
+Counts can differ when the manifest/importer changes.
 
 | Data | Loaded coverage |
 |---|---|
@@ -37,7 +40,7 @@ separate. Monetary values are nominal. The 2021 income observations reference
 2020; shelter costs reference 2021. Current amenity snapshots do not establish
 historical availability. OSM records are not verified unique businesses.
 
-Validation: 11 Django tests, MCP protocol integration, migration consistency,
+Import-time validation included Django tests, MCP protocol integration, migration consistency,
 atomic import, repeat import, exact row counts, boundary versions, availability
 constraints, percentage ranges, source geographic coverage and source-cell spot
 checks passed in the validation database. The final project database is checked

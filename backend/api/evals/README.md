@@ -36,8 +36,8 @@ They do not measure Claude or Gemini factual accuracy.
 
 ## Run live model evaluations
 
-Load your existing backend environment into the shell first. Keys stay in the environment.
-The management command does not source backend/.env automatically. MCP configuration and
+Configure keys in backend/.env (Django loads it automatically), or export them in
+the shell before running. Existing shell values take precedence. MCP configuration and
 a prepared database are needed for questions requiring external/database tools.
 
 ~~~sh
